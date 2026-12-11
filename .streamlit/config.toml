@@ -1,0 +1,27 @@
+# PIPEGUARD local settings (read when the app is started from this folder).
+[server]
+showEmailPrompt = false     # don't ask for an e-mail address the first time
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"     # hide the developer "Deploy" menu
+
+# Engineering colour scheme: pipeline-steel navy, coating teal, anode-copper accent.
+# (The rest of the styling is in app/theme.py.)
+[theme]
+base = "light"
+primaryColor = "#1c5f9c"
+backgroundColor = "#f3f6f9"
+secondaryBackgroundColor = "#e9eef3"
+textColor = "#1d2b3a"
+borderColor = "#d8dfe7"
+baseRadius = "medium"
+
+[theme.sidebar]
+backgroundColor = "#0c1f33"
+secondaryBackgroundColor = "#16324d"
+textColor = "#dbe5ee"
+borderColor = "#2a4a69"
+primaryColor = "#c8742f"

@@ -7,6 +7,7 @@ import json
 import math
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -47,7 +48,7 @@ def connect(db_path: Path | str = DEFAULT_DB) -> sqlite3.Connection:
 
 def save_run(module: str, inputs: dict, outputs: dict, label: str = "",
              db_path: Path | str = DEFAULT_DB) -> int:
-    with connect(db_path) as con:
+    with closing(connect(db_path)) as con, con:
         cur = con.execute(
             "INSERT INTO runs (created_utc, module, label, inputs, outputs) VALUES (?,?,?,?,?)",
             (datetime.now(timezone.utc).isoformat(timespec="seconds"), module, label,
@@ -57,7 +58,7 @@ def save_run(module: str, inputs: dict, outputs: dict, label: str = "",
 
 
 def list_runs(module: str | None = None, db_path: Path | str = DEFAULT_DB) -> list[dict]:
-    with connect(db_path) as con:
+    with closing(connect(db_path)) as con, con:
         q = "SELECT id, created_utc, module, label, inputs, outputs FROM runs"
         params: tuple = ()
         if module:
@@ -70,5 +71,5 @@ def list_runs(module: str | None = None, db_path: Path | str = DEFAULT_DB) -> li
 
 
 def delete_run(run_id: int, db_path: Path | str = DEFAULT_DB) -> None:
-    with connect(db_path) as con:
+    with closing(connect(db_path)) as con, con:
         con.execute("DELETE FROM runs WHERE id = ?", (run_id,))

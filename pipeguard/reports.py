@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import math
+from pathlib import Path
 from datetime import datetime
 
 import matplotlib
@@ -23,6 +24,8 @@ from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplat
                                 Spacer, Table, TableStyle)
 
 from . import __version__  # noqa: E402
+
+LOGO = Path(__file__).resolve().parent / "assets" / "logo.png"
 
 BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
 GOOD, SERIOUS, CRITICAL, GREY = "#0aac23", "#f18a59", "#dc3c3d", "#8a8a8a"
@@ -67,12 +70,16 @@ class Report:
         self.small = ParagraphStyle("s", parent=self.body, fontSize=7.5, leading=9.5,
                                     textColor=colors.HexColor("#666666"))
         self.cell = ParagraphStyle("c", parent=self.body, fontSize=8, leading=10)
-        self.story: list = [
-            Paragraph(f"PIPEGUARD - {title}", self.h1),
-            Paragraph(f"{module} · generated {datetime.now():%Y-%m-%d %H:%M} · PIPEGUARD v{__version__}",
-                      self.small),
-            Spacer(1, 6),
-        ]
+        head = [Paragraph(f"PIPEGUARD - {title}", self.h1),
+                Paragraph(f"{module} · generated {datetime.now():%Y-%m-%d %H:%M} · PIPEGUARD v{__version__}",
+                          self.small)]
+        if LOGO.exists():
+            tbl = Table([[Image(str(LOGO), width=14 * mm, height=14 * mm), head]],
+                        colWidths=[17 * mm, None], hAlign="LEFT")
+            tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                                     ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+            head = [tbl]
+        self.story: list = head + [Spacer(1, 6)]
 
     def heading(self, text: str):
         self.story.append(Paragraph(text, self.h2))

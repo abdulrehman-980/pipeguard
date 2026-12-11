@@ -1,0 +1,3 @@
+# keep Windows launchers with CRLF and the shell launcher with LF on every OS
+*.bat -text
+*.sh text eol=lf

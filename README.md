@@ -26,6 +26,13 @@ assessment (Folias bulging factor, B31G family).
 
 ## Quick start
 
+**New to Python? Read [`HOW_TO_RUN.md`](HOW_TO_RUN.md)** (also as PDF): install Python 3.12,
+then just double-click **`START_PIPEGUARD.bat`** on Windows, or run `bash start_pipeguard.sh`
+on macOS/Linux. The script creates a private `.venv`, installs everything the first time and
+opens the app. `RUN_TESTS.bat` (or `bash start_pipeguard.sh test`) runs the tests + validation.
+
+Manual setup:
+
 ```bash
 pip install -r requirements.txt
 streamlit run app/streamlit_app.py      # opens http://localhost:8501
@@ -95,7 +102,11 @@ text, and pipeline-coating breakdown constants (DNV-RP-F103, entered by the user
 
 ```
 pipeguard/
-├── app/streamlit_app.py      # interactive UI (7 pages, Plotly charts)
+├── START_PIPEGUARD.bat       # one-click start (Windows); RUN_TESTS.bat runs tests
+├── start_pipeguard.sh        # one-click start (macOS/Linux); add 'test' to run tests
+├── HOW_TO_RUN.md / .pdf      # beginner guide: install, demo script, fixes
+├── app/streamlit_app.py      # interactive UI (8 pages, Plotly charts)
+├── app/theme.py              # engineering theme: CSS, header, KPI tiles, pass/fail banners, chart template
 ├── pipeguard/                # calculation engine (no UI code)
 │   ├── data.py               # standards tables, materials, API 5L grades
 │   ├── cp_current.py         # module 1

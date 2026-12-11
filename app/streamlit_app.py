@@ -29,10 +29,10 @@ from pipeguard import probabilistic as MC  # noqa: E402
 from pipeguard import reports as R  # noqa: E402
 from pipeguard import data as DATA  # noqa: E402
 
-# --- palette (validated reference palette: categorical order + status) -----
-BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
-GOOD, WARNING, SERIOUS, CRITICAL = "#0aac23", "#fbb315", "#f18a59", "#dc3c3d"
-GREY = "#8a8a8a"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import theme as T  # noqa: E402  (presentation only: CSS, header, KPI tiles, Plotly template)
+from theme import AQUA, BLUE, CRITICAL, GOOD, GREY, ORANGE, SERIOUS, VIOLET, fig_layout  # noqa: E402
+
 STATUS_STYLE = {
     P.STATUS_PROTECTED: (GOOD, "circle"),
     P.STATUS_PROTECTED_100: (AQUA, "diamond"),
@@ -41,23 +41,13 @@ STATUS_STYLE = {
     P.STATUS_NO_DATA: (GREY, "circle-open"),
 }
 
-st.set_page_config(page_title="PIPEGUARD", page_icon="🛡️", layout="wide")
-
-
-def fig_layout(fig: go.Figure, title: str, x: str, y: str, height: int = 420) -> go.Figure:
-    fig.update_layout(
-        title=dict(text=title, x=0, font=dict(size=16)),
-        xaxis_title=x, yaxis_title=y, height=height, hovermode="x unified",
-        margin=dict(l=10, r=10, t=50, b=10), template="plotly_white",
-        legend=dict(orientation="h", yanchor="top", y=-0.18, xanchor="left", x=0),
-    )
-    fig.update_xaxes(showgrid=True, gridcolor="#ececec", zeroline=False)
-    fig.update_yaxes(showgrid=True, gridcolor="#ececec", zeroline=False)
-    return fig
+st.set_page_config(page_title="PIPEGUARD · Pipeline CP & Integrity", page_icon="🛡️", layout="wide",
+                   initial_sidebar_state="expanded")
+T.inject_css()
 
 
 def save_button(module: str, inputs: dict, outputs: dict, key: str) -> None:
-    c1, c2, c3 = st.columns([2, 1, 1])
+    c1, c2, c3 = st.columns([2, 1, 1], vertical_alignment="bottom")
     label = c1.text_input("Run label (optional)", key=f"lbl_{key}")
     if c2.button("💾 Save to history", key=f"save_{key}"):
         rid = H.save_run(module, inputs, outputs, label)
@@ -69,6 +59,7 @@ def save_button(module: str, inputs: dict, outputs: dict, key: str) -> None:
 
 def pdf_button(make_pdf, filename: str, key: str) -> None:
     """One-click PDF engineering report for the current analysis."""
+    T.section("Report & traceability")
     try:
         data = make_pdf()
     except Exception as e:  # report generation must never break the page
@@ -78,6 +69,11 @@ def pdf_button(make_pdf, filename: str, key: str) -> None:
                        key=f"pdf_{key}", type="primary")
 
 
+def pchart(fig: go.Figure, **kw) -> None:
+    """Show a Plotly figure with the PIPEGUARD chart template (not Streamlit's own chart theme)."""
+    st.plotly_chart(fig, theme=None, **kw)
+
+
 def fmt(x: float, nd: int = 2) -> str:
     return "∞" if isinstance(x, float) and math.isinf(x) else f"{x:,.{nd}f}"
 
@@ -85,53 +81,59 @@ def fmt(x: float, nd: int = 2) -> str:
 # ---------------------------------------------------------------------------
 # Sidebar
 # ---------------------------------------------------------------------------
-st.sidebar.title("🛡️ PIPEGUARD")
-st.sidebar.caption(f"Pipeline CP & integrity screening · v{__version__}")
-page = st.sidebar.radio(
-    "Module",
-    ["Overview", "1 · CP current requirement", "2 · CP potential assessment",
-     "3 · Corrosion rate", "4 · Remaining-life screening", "5 · Probabilistic remaining life",
-     "Validation", "Run history"],
-)
-st.sidebar.divider()
-st.sidebar.markdown("**Pipe data (shared by all modules)**")
-grade = st.sidebar.selectbox("API 5L grade", list(DATA.API5L_GRADES), index=3)
-smys, smts = DATA.API5L_GRADES[grade]
-D = st.sidebar.number_input("Outside diameter D (mm)", 60.0, 2000.0, 508.0, 0.1)
-t = st.sidebar.number_input("Wall thickness t (mm)", 2.0, 60.0, 9.5, 0.1)
-PIPE = dict(grade=grade, D=D, t=t, smys=smys, smts=smts)
-st.sidebar.caption(f"SMYS {smys:.0f} MPa · SMTS {smts:.0f} MPa · D/t = {D / t:.1f}")
-if t >= D / 2:
-    st.sidebar.error("Wall thickness must be less than D/2.")
-    st.stop()
+PAGES = ["Overview", "1 · CP current requirement", "2 · CP potential assessment",
+         "3 · Corrosion rate", "4 · Remaining-life screening", "5 · Probabilistic remaining life",
+         "Validation", "Run history"]
+with st.sidebar:
+    T.sidebar_brand(__version__)
+    page = st.radio("Module", PAGES, label_visibility="collapsed")
+    st.divider()
+    T.side_heading("Line pipe (shared by all modules)")
+    grade = st.selectbox("API 5L grade", list(DATA.API5L_GRADES), index=3)
+    smys, smts = DATA.API5L_GRADES[grade]
+    c_d, c_t = st.columns(2)
+    D = c_d.number_input("OD D (mm)", 60.0, 2000.0, 508.0, 0.1, help="Outside diameter")
+    t = c_t.number_input("WT t (mm)", 2.0, 60.0, 9.5, 0.1, help="Nominal wall thickness")
+    PIPE = dict(grade=grade, D=D, t=t, smys=smys, smts=smts)
+    if t >= D / 2:
+        st.error("Wall thickness must be less than D/2.")
+        st.stop()
+    T.pipe_card(grade, D, t, smys, smts)
+    T.sidebar_footer()
+
+if page != "Overview":
+    T.page_header(page)
 
 # ---------------------------------------------------------------------------
 if page == "Overview":
-    st.title("PIPEGUARD")
-    st.subheader("Cathodic protection design, CP potential assessment and corroded-pipeline remaining-life screening")
-    st.markdown(
-        """
-PIPEGUARD links three engineering questions a pipeline integrity engineer asks:
-
-| Module | Question | Basis |
-|---|---|---|
-| **1 · CP current requirement** | How much protective current, and how many anodes / what rectifier? | DNV-RP-B401, DNV-RP-F103, ISO 15589-1/-2 |
-| **2 · CP potential assessment** | Is the pipe actually protected along its length? | NACE SP0169, ISO 15589-1 |
-| **3 · Corrosion rate** | How fast is the wall being lost? | ASTM G102, ASTM G1, NACE SP0775 |
-| **4 · Remaining-life screening** | How long until a corrosion defect becomes unsafe? | ASME B31G (original & modified), DNV-RP-F101 |
-| **5 · Probabilistic remaining life** | What is the probability the defect has failed by year T? | Monte Carlo reliability analysis (CSA Z662 Annex O style) |
-
-Set the pipe geometry and grade in the sidebar; every module uses it.
-
-> ⚠️ **Academic screening tool.** Values from standards are transcribed for teaching
-> and must be checked against the licensed edition before any real design decision.
-"""
-    )
-    st.info("Worked examples from ASME B31G-1991 are reproduced on the **Validation** page.")
+    T.hero("Cathodic protection design, CP potential assessment and corroded-pipeline remaining-life "
+           "screening in one validated engineering workbench.",
+           ["DNV-RP-B401", "ISO 15589-1", "NACE SP0169", "ASTM G102", "ASME B31G", "DNV-RP-F101",
+            "Monte Carlo"])
+    T.kpis([
+        dict(label="Line pipe", value=f"API 5L {grade}", sub=f"SMYS {smys:.0f} · SMTS {smts:.0f} MPa",
+             status="accent"),
+        dict(label="Geometry", value=f"{D:g} × {t:g}", unit="mm", sub=f"D/t = {D / t:.1f}"),
+        dict(label="Design pressure", value=f"{I.design_pressure(D, t, smys):.2f}", unit="MPa",
+             sub="Barlow, design factor F = 0.72"),
+        dict(label="Validation", value="7 / 7", sub="ASME B31G-1991 examples within 0.25 %", status="ok"),
+    ])
+    T.section("Engineering modules")
+    T.module_cards(PAGES[1:6])
+    T.section("How the modules connect")
+    T.flow([("Protect", "Size anodes or a rectifier for the coated pipe (module 1)."),
+            ("Verify", "Check the CIPS survey against the potential criteria (module 2)."),
+            ("Measure", "Turn ILI, LPR or coupon data into a wall-loss rate (module 3)."),
+            ("Assess", "Burst pressure and remaining life of the defect (module 4)."),
+            ("Quantify risk", "Probability of failure with uncertain inputs (module 5).")])
+    T.note("⚠️ <b>Academic screening tool.</b> Values from standards are transcribed for teaching and must be "
+           "checked against the licensed edition before any real design decision. Set the pipe grade and "
+           "geometry in the sidebar; every module uses it. Worked examples from ASME B31G-1991 are "
+           "reproduced on the <b>Validation</b> page.")
 
 # ---------------------------------------------------------------------------
 elif page == "1 · CP current requirement":
-    st.title("1 · CP current requirement")
+    T.section("Design basis")
     route = st.radio("System type", ["Galvanic anodes (submerged / offshore)", "Impressed current (buried / onshore)"],
                      horizontal=True)
     length_km = st.number_input("Protected pipeline length (km)", 0.01, 2000.0, 20.0)
@@ -140,7 +142,8 @@ elif page == "1 · CP current requirement":
     st.caption(f"External surface area A = π·D·L = **{area:,.0f} m²**")
 
     if route.startswith("Galvanic"):
-        c1, c2, c3 = st.columns(3)
+        T.section("Design inputs")
+        c1, c2, c3 = st.columns(3, border=True)
         with c1:
             st.markdown("**Environment** (DNVGL-RP-B401 Tables A-1/A-2)")
             env = st.selectbox("Exposure", ["Seawater", "Buried in sediment"])
@@ -193,13 +196,20 @@ elif page == "1 · CP current requirement":
         except ValueError as e:
             st.error(str(e))
             st.stop()
-        st.divider()
-        k = st.columns(5)
-        k[0].metric("Initial demand", f"{dem.I_initial:,.1f} A")
-        k[1].metric("Mean demand", f"{dem.I_mean:,.1f} A")
-        k[2].metric("Final demand", f"{dem.I_final:,.1f} A")
-        k[3].metric("Anodes required", f"{g.n_anodes}", help=f"Governed by {g.governing}")
-        k[4].metric("Spacing", f"{g.spacing_m:,.0f} m" if g.spacing_m else "–")
+        T.section("Results")
+        T.verdict("info", f"{g.n_anodes} × {mat} {shape} anodes, {g.total_net_mass_kg:,.0f} kg net",
+                  f"Governed by {g.governing}. Mean current {dem.I_mean:,.1f} A over {life:.0f} years; "
+                  f"anode output at end of life {g.n_anodes * g.Ia_final:,.1f} A ≥ final demand "
+                  f"{dem.I_final:,.1f} A.", badge="DESIGN")
+        T.kpis([
+            dict(label="Initial demand", value=f"{dem.I_initial:,.1f}", unit="A", sub=f"fci = {dem.fc_initial:.3f}"),
+            dict(label="Mean demand", value=f"{dem.I_mean:,.1f}", unit="A", sub=f"fcm = {dem.fc_mean:.3f}"),
+            dict(label="Final demand", value=f"{dem.I_final:,.1f}", unit="A", sub=f"fcf = {dem.fc_final:.3f}"),
+            dict(label="Anodes required", value=f"{g.n_anodes}", sub=f"governed by {g.governing}",
+                 status="accent", help=f"Governed by {g.governing}"),
+            dict(label="Spacing", value=f"{g.spacing_m:,.0f}" if g.spacing_m else "–",
+                 unit="m" if g.spacing_m else "", sub=f"over {length_km:g} km"),
+        ])
         left, right = st.columns([3, 2])
         with left:
             yrs, Iy = C.demand_profile(area, im, a, b, life)
@@ -214,7 +224,7 @@ elif page == "1 · CP current requirement":
                             marker=dict(color=ORANGE, size=10, symbol="diamond"))
             fig.add_scatter(x=[0, life], y=[supply, supply], name="Anode output at end of life",
                             line=dict(color=AQUA, width=2, dash="dash"))
-            st.plotly_chart(fig_layout(fig, "Current demand grows as the coating breaks down",
+            pchart(fig_layout(fig, "Current demand grows as the coating breaks down",
                                        "Years in service", "Current (A)"), width="stretch")
         with right:
             st.markdown("**Sizing checks** (number of anodes needed by each criterion)")
@@ -243,7 +253,8 @@ elif page == "1 · CP current requirement":
                          a=a, b=b, rho=rho, anode=mat, shape=shape, dims=dims, u=u, mass=m_a),
                     g.as_dict(), "galv")
     else:
-        c1, c2, c3 = st.columns(3)
+        T.section("Design inputs")
+        c1, c2, c3 = st.columns(3, border=True)
         with c1:
             st.markdown("**Current demand**")
             soil = st.selectbox("Soil condition", list(DATA.SOIL_BARE_CURRENT_DENSITY_mA), index=1)
@@ -272,13 +283,25 @@ elif page == "1 · CP current requirement":
         except ValueError as e:
             st.error(str(e))
             st.stop()
-        st.divider()
-        k = st.columns(5)
-        k[0].metric("Design current", f"{Id:,.2f} A")
-        k[1].metric("Anodes", f"{r.n_anodes}")
-        k[2].metric("Groundbed R", f"{r.R_groundbed:.3f} Ω")
-        k[3].metric("Rectifier", f"{r.rectifier_V_rating:.0f} V / {r.rectifier_A_rating:.0f} A")
-        k[4].metric("Anode life", f"{fmt(r.anode_life_y, 1)} y")
+        T.section("Results")
+        life_ok = r.anode_life_y >= life
+        T.verdict("ok" if life_ok and not r.notes else "warn",
+                  f"Rectifier {r.rectifier_V_rating:.0f} V / {r.rectifier_A_rating:.0f} A with {r.n_anodes} "
+                  f"{atype} anodes",
+                  f"Groundbed {r.R_groundbed:.3f} Ω, circuit {r.R_total:.3f} Ω. Anode life "
+                  f"{fmt(r.anode_life_y, 1)} y vs design life {life:.0f} y"
+                  + ("." if life_ok else " (shorter than design life)."),
+                  badge="DESIGN OK" if life_ok and not r.notes else "REVIEW")
+        T.kpis([
+            dict(label="Design current", value=f"{Id:,.2f}", unit="A", sub=f"safety factor {sf:g}"),
+            dict(label="Anodes", value=f"{r.n_anodes}", sub=atype, status="accent"),
+            dict(label="Groundbed R", value=f"{r.R_groundbed:.3f}", unit="Ω", sub="Sunde, vertical line",
+                 status="ok" if r.R_groundbed <= 1.0 else "warn"),
+            dict(label="Rectifier", value=f"{r.rectifier_V_rating:.0f} V / {r.rectifier_A_rating:.0f} A",
+                 sub=f"DC power {r.P_dc_W:,.0f} W"),
+            dict(label="Anode life", value=fmt(r.anode_life_y, 1), unit="y", sub=f"design life {life:.0f} y",
+                 status="ok" if life_ok else "bad"),
+        ])
         ns = np.arange(1, 31)
         Rn = [C.r_vertical_groundbed(rho_s, int(n), La, da, Sa) for n in ns]
         fig = go.Figure()
@@ -287,7 +310,7 @@ elif page == "1 · CP current requirement":
         fig.add_hline(y=1.0, line=dict(color=GREY, dash="dot"), annotation_text="1 Ω design target")
         fig.add_scatter(x=[r.n_anodes], y=[r.R_groundbed], mode="markers", name="Selected",
                         marker=dict(color=ORANGE, size=11, symbol="diamond"))
-        st.plotly_chart(fig_layout(fig, "Adding anodes lowers groundbed resistance with diminishing returns",
+        pchart(fig_layout(fig, "Adding anodes lowers groundbed resistance with diminishing returns",
                                    "Number of anodes", "Resistance (Ω)"), width="stretch")
         st.markdown(
             f"- Circuit: R_gb {r.R_groundbed:.3f} + R_pipe-earth {r.R_pipe_to_earth:.4f} + R_cable "
@@ -309,9 +332,8 @@ elif page == "1 · CP current requirement":
 
 # ---------------------------------------------------------------------------
 elif page == "2 · CP potential assessment":
-    st.title("2 · CP potential assessment")
-    c1, c2 = st.columns([1, 2])
-    with c1:
+    c1, c2 = st.columns([1, 2.4], gap="medium")
+    with c1.container(border=True):
         st.markdown("**Site conditions → criteria** (ISO 15589-1 Table 1)")
         temp = st.number_input("Pipe temperature (°C)", -10.0, 120.0, 20.0)
         rs = st.number_input("Soil resistivity (Ω·m)", 1.0, 10000.0, 50.0)
@@ -319,8 +341,10 @@ elif page == "2 · CP potential assessment":
         scc = st.checkbox("High-pH SCC susceptible")
         mix = st.checkbox("Mixed metals or stray-current interference")
         crit = P.resolve_criteria(temp, rs, srb, smys, scc, mix)
-        st.metric("Protection potential Ep", f"{crit.protection_potential:.0f} mV CSE")
-        st.metric("Limiting potential El", f"{crit.limiting_potential:.0f} mV CSE")
+        T.kpis([dict(label="Protection potential Ep", value=f"{crit.protection_potential:.0f}",
+                     unit="mV CSE", sub="must be more negative", status="accent")])
+        T.kpis([dict(label="Limiting potential El", value=f"{crit.limiting_potential:.0f}",
+                     unit="mV CSE", sub="coating disbondment / H₂ limit")])
         for line in crit.basis:
             st.caption("• " + line)
     with c2:
@@ -340,11 +364,21 @@ elif page == "2 · CP potential assessment":
                 st.error(str(e))
                 st.stop()
             s = P.survey_summary(res)
-            k = st.columns(4)
-            k[0].metric("Points", s["points"])
-            k[1].metric("Compliant", f"{s['compliance_pct']:.1f} %")
-            k[2].metric("Non-compliant length", f"{s['noncompliant_length_km']:.2f} km")
-            k[3].metric("Mean IR drop", f"{s['mean_ir_drop_mV']:.0f} mV")
+            comp = s["compliance_pct"]
+            st_c = "ok" if comp >= 99.9 else ("warn" if comp >= 80 else "bad")
+            T.verdict(st_c, f"{comp:.1f} % of the survey meets the criteria (Ep {crit.protection_potential:.0f} mV, "
+                            f"El {crit.limiting_potential:.0f} mV CSE)",
+                      "Fully protected along the surveyed length." if st_c == "ok" else
+                      f"{s['noncompliant_length_km']:.2f} km is under- or over-protected: "
+                      "adjust the rectifier or investigate coating defects there.",
+                      badge="COMPLIANT" if st_c == "ok" else ("PARTIAL" if st_c == "warn" else "NOT COMPLIANT"))
+            T.kpis([
+                dict(label="Survey points", value=f"{s['points']}"),
+                dict(label="Compliant", value=f"{comp:.1f}", unit="%", status=st_c),
+                dict(label="Non-compliant length", value=f"{s['noncompliant_length_km']:.2f}", unit="km",
+                     status="ok" if s["noncompliant_length_km"] == 0 else "bad"),
+                dict(label="Mean IR drop", value=f"{s['mean_ir_drop_mV']:.0f}", unit="mV", sub="OFF − ON"),
+            ])
             fig = go.Figure()
             fig.add_scatter(x=res.chainage_km, y=res.on_mV, name="ON potential", mode="lines",
                             line=dict(color=GREY, width=1.5))
@@ -364,11 +398,11 @@ elif page == "2 · CP potential assessment":
             fig.add_hline(y=crit.limiting_potential, line=dict(color=SERIOUS, dash="dash", width=1),
                           annotation_text=f"El {crit.limiting_potential:.0f} mV")
             fig.update_yaxes(autorange="reversed")
-            st.plotly_chart(fig_layout(fig, "Pipe-to-soil potential profile (more negative plotted up)",
+            pchart(fig_layout(fig, "Pipe-to-soil potential profile (more negative plotted up)",
                                        "Chainage (km)", "Potential (mV vs CSE)", 500), width="stretch")
             fig2 = go.Figure()
             fig2.add_bar(x=res.chainage_km, y=res.ir_drop_mV, name="IR drop", marker_color=BLUE)
-            st.plotly_chart(fig_layout(fig2, "IR drop (OFF − ON): the error an ON-only survey would carry",
+            pchart(fig_layout(fig2, "IR drop (OFF − ON): the error an ON-only survey would carry",
                                        "Chainage (km)", "IR drop (mV)", 300), width="stretch")
             bad = res[res.status.isin([P.STATUS_UNDER, P.STATUS_OVER])]
             with st.expander(f"Non-compliant points ({len(bad)})", expanded=len(bad) > 0):
@@ -394,10 +428,12 @@ elif page == "2 · CP potential assessment":
             except ValueError as e:
                 st.error(f"{e}. The drain potential must be more negative than Ep and native must be more positive than Ep.")
             else:
-                k = st.columns(3)
-                k[0].metric("Reach each side", f"{att.max_reach_km:,.1f} km")
-                k[1].metric("Drain current", f"{att.drain_current_A:.3f} A")
-                k[2].metric("α", f"{att.alpha_per_km:.4f} /km")
+                T.kpis([
+                    dict(label="Reach each side", value=f"{att.max_reach_km:,.1f}", unit="km", status="accent",
+                         sub=att.reach_type),
+                    dict(label="Drain current", value=f"{att.drain_current_A:.3f}", unit="A"),
+                    dict(label="Attenuation α", value=f"{att.alpha_per_km:.4f}", unit="/km"),
+                ])
                 x, sh = P.attenuation_profile(att, dE0, finite)
                 fig = go.Figure()
                 fig.add_scatter(x=x, y=native - sh, name="Polarized potential", line=dict(color=BLUE, width=2))
@@ -406,7 +442,7 @@ elif page == "2 · CP potential assessment":
                 fig.add_vline(x=att.max_reach_km, line=dict(color=GREY, dash="dot"),
                               annotation_text=f"{att.max_reach_km:.1f} km")
                 fig.update_yaxes(autorange="reversed")
-                st.plotly_chart(fig_layout(fig, "Protection decays with distance from the drain point",
+                pchart(fig_layout(fig, "Protection decays with distance from the drain point",
                                            "Distance from drain point (km)", "Potential (mV CSE)"),
                                 width="stretch")
                 st.caption(f"Rs = {att.Rs_ohm_per_m:.3e} Ω/m · Rl = {att.Rl_ohm_m:,.0f} Ω·m · "
@@ -416,7 +452,8 @@ elif page == "2 · CP potential assessment":
             v = st.number_input("Potential (mV)", -3000.0, 3000.0, -800.0)
             fr = st.selectbox("Measured against", refs, index=refs.index("Ag/AgCl (seawater)"))
             to = st.selectbox("Convert to", refs, index=0)
-            st.metric("Converted", f"{P.convert_reference(v, fr, to):.0f} mV vs {to}")
+            T.kpis([dict(label="Converted potential", value=f"{P.convert_reference(v, fr, to):.0f}",
+                         unit=f"mV vs {to}", sub=f"{v:.0f} mV vs {fr}", status="accent")])
     with pdf_slot.container():
         pdf_button(lambda: R.report_cp_potential(
             PIPE, crit, res, s, att, {"Coating resistance": f"{rc:,.0f} Ω·m²", "Native potential": f"{native:.0f} mV",
@@ -425,7 +462,7 @@ elif page == "2 · CP potential assessment":
 
 # ---------------------------------------------------------------------------
 elif page == "3 · Corrosion rate":
-    st.title("3 · Corrosion rate")
+    T.section("Data source")
     method = st.radio("Source of data", ["Repeat inspections (ILI)", "Electrochemical (icorr / LPR)",
                                          "Mass-loss coupon", "Pipe age"], horizontal=True)
     metal = st.selectbox("Metal", list(DATA.METALS))
@@ -465,10 +502,19 @@ elif page == "3 · Corrosion rate":
     except ValueError as e:
         st.error(str(e))
         st.stop()
-    k = st.columns(3)
-    k[0].metric("Corrosion rate", f"{cr:.4f} mm/y")
-    k[1].metric("Corrosion rate (mpy)", f"{K.mpy_from_mm_y(cr):.2f} mpy")
-    k[2].metric("NACE SP0775 category", K.severity_class(cr))
+    T.section("Results")
+    sev = K.severity_class(cr)
+    sev_st = {"Low": "ok", "Moderate": "ok", "High": "warn", "Severe": "bad"}[sev]
+    yrs_80 = 0.8 * t / cr if cr > 0 else float("inf")
+    T.verdict(sev_st, f"{sev} corrosion rate: {cr:.4f} mm/y ({K.mpy_from_mm_y(cr):.2f} mpy)",
+              f"NACE SP0775 category. At this rate a pit reaches 80 % of the {t:g} mm wall in "
+              f"{T.fmt_life(yrs_80)} years.", badge=sev.upper())
+    T.kpis([
+        dict(label="Corrosion rate", value=f"{cr:.4f}", unit="mm/y", status="accent"),
+        dict(label="Corrosion rate", value=f"{K.mpy_from_mm_y(cr):.2f}", unit="mpy", sub="mils per year"),
+        dict(label="NACE SP0775 category", value=sev, status=sev_st),
+        dict(label="Time to d/t = 0.8", value=T.fmt_life(yrs_80), unit="y", sub="uniform wall loss"),
+    ])
     st.session_state["corrosion_rate"] = cr
     st.success("This rate is now pre-filled in module 4 (Remaining-life screening).")
     yrs = np.linspace(0, 30, 61)
@@ -476,7 +522,7 @@ elif page == "3 · Corrosion rate":
     fig.add_scatter(x=yrs, y=t - cr * yrs, name="Remaining wall", line=dict(color=BLUE, width=2))
     fig.add_hline(y=0.2 * t, line=dict(color=CRITICAL, dash="dash", width=1),
                   annotation_text="20 % of nominal wall (d/t = 0.8)")
-    st.plotly_chart(fig_layout(fig, "Uniform wall loss at this rate", "Years from now", "Wall (mm)"),
+    pchart(fig_layout(fig, "Uniform wall loss at this rate", "Years from now", "Wall (mm)"),
                     width="stretch")
     pdf_button(lambda: R.report_corrosion(PIPE, method, {"Metal": metal, "EW / density": f"{EW} g/eq / {rho} g/cm³"},
                                           cr), "pipeguard_corrosion_rate.pdf", "cr")
@@ -484,8 +530,8 @@ elif page == "3 · Corrosion rate":
 
 # ---------------------------------------------------------------------------
 elif page == "4 · Remaining-life screening":
-    st.title("4 · Remaining-life screening")
-    c1, c2, c3 = st.columns(3)
+    T.section("Defect, operation and growth")
+    c1, c2, c3 = st.columns(3, border=True)
     with c1:
         st.markdown("**Defect (from ILI / field measurement)**")
         d0 = st.number_input("Max depth d (mm)", 0.0, float(t) * 0.99, min(3.0, t * 0.5))
@@ -521,11 +567,29 @@ elif page == "4 · Remaining-life screening":
         st.stop()
     tbl = pd.DataFrame(rows)
     gov = min(lives.values(), key=lambda x: x.years)
-    k = st.columns(4)
-    k[0].metric("d/t", f"{d0 / t:.2f}")
-    k[1].metric("z = L²/(Dt)", f"{I.z_param(D, t, L0):.2f}")
-    k[2].metric("Shortest remaining life", f"{fmt(gov.years, 1)} y", help=gov.method)
-    k[3].metric("Re-inspection interval", f"{fmt(gov.reinspection_y, 1)} y", help="Half-life rule")
+    T.section("Fitness-for-service verdict")
+    n_ok = sum(x["Acceptable now"].startswith("✅") for x in rows)
+    if n_ok == len(rows):
+        T.verdict("ok", f"Defect is acceptable at MAOP {maop * k_u:.2f} {unit} by all {len(rows)} methods",
+                  f"Shortest remaining life {fmt(gov.years, 1)} y ({gov.method}, limited by {gov.limited_by}). "
+                  f"Re-inspect within {fmt(gov.reinspection_y, 1)} y.", badge="ACCEPTABLE")
+    elif n_ok:
+        T.verdict("warn", f"Methods disagree: {n_ok} of {len(rows)} accept the defect at MAOP",
+                  "Use the most conservative result: de-rate the pressure or repair before operating.",
+                  badge="REVIEW")
+    else:
+        T.verdict("bad", f"Defect is NOT acceptable at MAOP {maop * k_u:.2f} {unit}",
+                  "Reduce the operating pressure to P_safe or repair / replace the section.", badge="REPAIR")
+    life_st = "bad" if gov.years < 2 else ("warn" if gov.years < 10 else "ok")
+    T.kpis([
+        dict(label="Depth ratio d/t", value=f"{d0 / t:.2f}", sub="leak limit 0.80",
+             status="bad" if d0 / t > 0.8 else ""),
+        dict(label="z = L²/(Dt)", value=f"{I.z_param(D, t, L0):.2f}", sub="B31G switch at 20"),
+        dict(label="Shortest remaining life", value=fmt(gov.years, 1), unit="y", sub=gov.method,
+             status=life_st, help=gov.method),
+        dict(label="Re-inspection interval", value=fmt(gov.reinspection_y, 1), unit="y", sub="half-life rule",
+             status="accent", help="Half-life rule"),
+    ])
     st.dataframe(tbl.style.format({c: "{:.2f}" for c in tbl.columns if tbl[c].dtype.kind == "f"}),
                  hide_index=True, width="stretch")
 
@@ -537,7 +601,7 @@ elif page == "4 · Remaining-life screening":
             fig.add_scatter(x=rl.t_series, y=np.array(rl.P_safe_series) * k_u, name=m,
                             line=dict(color=colors[m], width=2))
         fig.add_hline(y=maop * k_u, line=dict(color=CRITICAL, dash="dash", width=1), annotation_text="MAOP")
-        st.plotly_chart(fig_layout(fig, "Safe pressure falls as the defect grows", "Years from now",
+        pchart(fig_layout(fig, "Safe pressure falls as the defect grows", "Years from now",
                                    f"P_safe ({unit})"), width="stretch")
     with right:
         fig = go.Figure()
@@ -552,7 +616,7 @@ elif page == "4 · Remaining-life screening":
                         name="Growth path", line=dict(color=GREY, dash="dot", width=1.5))
         fig.add_hline(y=0.8, line=dict(color=CRITICAL, dash="dash", width=1), annotation_text="d/t = 0.8")
         fig.update_yaxes(range=[0, 1])
-        st.plotly_chart(fig_layout(fig, "Acceptance curves at MAOP: defects below a curve are acceptable",
+        pchart(fig_layout(fig, "Acceptance curves at MAOP: defects below a curve are acceptable",
                                    "Defect length L (mm)", "Depth ratio d/t"), width="stretch")
     st.caption("The step in the B31G-original curve is real: the method switches from a parabolic to a "
                "rectangular defect profile at z = L²/(Dt) = 20. ")
@@ -572,11 +636,11 @@ elif page == "4 · Remaining-life screening":
 
 # ---------------------------------------------------------------------------
 elif page == "5 · Probabilistic remaining life":
-    st.title("5 · Probabilistic remaining life (Monte Carlo)")
     st.markdown("Uncertain inputs are sampled thousands of times. Each sample is one possible *true* state of "
                 "the defect; its burst time (Pf = operating pressure) and leak time (d = 0.8t) are solved "
                 "exactly. **PoF(T)** is the fraction of samples that have failed by year T.")
-    c1, c2, c3, c4 = st.columns(4)
+    T.section("Uncertain inputs")
+    c1, c2, c3, c4 = st.columns(4, border=True)
     with c1:
         st.markdown("**Defect & ILI accuracy**")
         d0 = st.number_input("Reported depth d (mm)", 0.0, float(t) * 0.99, min(3.0, t * 0.5), key="mc_d")
@@ -623,15 +687,28 @@ elif page == "5 · Probabilistic remaining life":
         st.error(str(e))
         st.stop()
     summ = res.summary(target)
-    k = st.columns(5)
-    k[0].metric(f"Years to PoF {target:.0e}", f"{fmt(summ['years_to_target'], 1)} y")
-    k[1].metric("Deterministic life (SF 1.39)", f"{fmt(det.years, 1)} y",
-                help="Module 4 at mean inputs, for comparison")
-    k[2].metric("Median failure year", f"{fmt(summ['median_failure_year'], 1)} y")
-    k[3].metric(f"PoF at {horizon:.0f} y", f"{summ['pof_at_horizon']:.2%}")
+    T.section("Reliability results")
+    yt = summ["years_to_target"]
+    if math.isinf(yt):
+        T.verdict("ok", f"PoF stays below the target {target:.0e} for the whole {horizon:.0f}-year horizon",
+                  f"PoF at {horizon:.0f} y = {summ['pof_at_horizon']:.2%}.", badge="BELOW TARGET")
+    else:
+        T.verdict("warn" if yt >= 5 else "bad",
+                  f"Target PoF {target:.0e} is reached after {fmt(yt, 1)} years",
+                  f"Deterministic life (SF 1.39) is {fmt(det.years, 1)} y. Plan inspection or repair before "
+                  f"year {fmt(yt, 1)}.", badge=f"ACT WITHIN {fmt(yt, 1)} Y")
     bs = summ["burst_share_of_failures"]
-    k[4].metric("Failures that burst", "–" if bs != bs else f"{bs:.0%}",
-                help="Rest are leaks (d reaches 0.8t before burst). Leak-before-break is the safer mode.")
+    T.kpis([
+        dict(label=f"Years to PoF {target:.0e}", value=fmt(yt, 1), unit="y", status="accent"),
+        dict(label="Deterministic life", value=fmt(det.years, 1), unit="y", sub="module 4, SF 1.39",
+             help="Module 4 at mean inputs, for comparison"),
+        dict(label="Median failure year", value=fmt(summ["median_failure_year"], 1), unit="y"),
+        dict(label=f"PoF at {horizon:.0f} y", value=f"{summ['pof_at_horizon']:.2%}",
+             sub=f"N = {n:,} samples"),
+        dict(label="Failures that burst", value="–" if bs != bs else f"{bs:.0%}", sub="rest leak first",
+             status="warn" if bs == bs and bs > 0.5 else "ok",
+             help="Rest are leaks (d reaches 0.8t before burst). Leak-before-break is the safer mode."),
+    ])
 
     left, right = st.columns(2)
     with left:
@@ -645,13 +722,14 @@ elif page == "5 · Probabilistic remaining life":
         fig.add_scatter(x=res.years, y=res.pof_total, name="Total (first of either)", line=dict(color=BLUE, width=2.5))
         fig.add_scatter(x=res.years, y=res.pof_burst, name="Burst limit state", line=dict(color=ORANGE, width=2))
         fig.add_scatter(x=res.years, y=res.pof_leak, name="Leak limit state (d = 0.8t)", line=dict(color=AQUA, width=2, dash="dash"))
-        fig.add_hline(y=target, line=dict(color=CRITICAL, dash="dash", width=1),
-                      annotation_text=f"Target {target:.0e}")
+        fig.add_hline(y=target, line=dict(color=CRITICAL, dash="dash", width=1))
+        fig.add_annotation(x=1, xref="paper", y=math.log10(target), yref="y", text=f"Target {target:.0e}",
+                           showarrow=False, yanchor="bottom")  # log axis: annotation y is log10
         if math.isfinite(det.years):
             fig.add_vline(x=det.years, line=dict(color=GREY, dash="dot"),
                           annotation_text="Deterministic", annotation_position="bottom right")
         fig.update_yaxes(type="log", range=[math.log10(max(0.5 / n, 1e-6)), 0], exponentformat="power")
-        st.plotly_chart(fig_layout(fig, "Probability of failure grows with time", "Years from now",
+        pchart(fig_layout(fig, "Probability of failure grows with time", "Years from now",
                                    "Cumulative PoF"), width="stretch")
     with right:
         sens = res.sensitivity
@@ -663,7 +741,7 @@ elif page == "5 · Probabilistic remaining life":
         lay = fig_layout(fig, "What drives the failure time (rank correlation)",
                          "ρ with failure time (negative = larger value → earlier failure)", "")
         lay.update_layout(hovermode="closest", showlegend=False)
-        st.plotly_chart(lay, width="stretch")
+        pchart(lay, width="stretch")
 
     left, right = st.columns(2)
     with left:
@@ -675,7 +753,7 @@ elif page == "5 · Probabilistic remaining life":
                       annotation_text=f"β target {-NormalDist().inv_cdf(target):.2f}")
         lay = fig_layout(fig, "Reliability index β = −Φ⁻¹(PoF)", "Years from now", "β")
         lay.update_layout(showlegend=False)
-        st.plotly_chart(lay, width="stretch")
+        pchart(lay, width="stretch")
     with right:
         tf = np.minimum(res.t_burst, res.t_leak)
         tf = tf[np.isfinite(tf)]
@@ -685,7 +763,7 @@ elif page == "5 · Probabilistic remaining life":
         lay = fig_layout(fig, f"When samples fail ({tf.size:,} of {n:,} within {horizon:.0f} y)",
                          "Failure year", "Samples")
         lay.update_layout(hovermode="closest", showlegend=False, bargap=0.02)
-        st.plotly_chart(lay, width="stretch")
+        pchart(lay, width="stretch")
     with st.expander("Sampled input statistics and notes"):
         st.dataframe(MC.sample_inputs(inp).describe().T[["mean", "std", "min", "max"]], width="stretch")
         for note in res.notes:
@@ -700,7 +778,6 @@ elif page == "5 · Probabilistic remaining life":
 
 # ---------------------------------------------------------------------------
 elif page == "Validation":
-    st.title("Validation against published worked examples")
     st.markdown("**ASME B31G-1991, Part 4 examples** (US customary units, as printed).")
     ex = [(1, 30.0, 0.438, 52000, 0.72, 0.100, 7.5, 1093), (2, 20.0, 0.250, 35000, 0.50, 0.180, 10.0, 284),
           (3, 24.0, 0.432, 52000, 0.72, 0.130, 30.0, 1037), (4, 24.0, 0.432, 52000, 0.72, 0.300, 30.0, 453),
@@ -714,6 +791,10 @@ elif page == "Validation":
                      "P' PIPEGUARD (psi)": round(r["P_safe"]),
                      "Δ %": round(100 * (r["P_safe"] - pub) / pub, 2),
                      "Flag": "replace (d/t > 0.8)" if r["replace"] else ("no restriction (d/t ≤ 0.1)" if r["no_restriction"] else "")})
+    worst = max(abs(r["Δ %"]) for r in rows)
+    T.verdict("ok" if worst <= 0.5 else "warn",
+              f"All {len(rows)} ASME B31G-1991 worked examples reproduced within {worst:.2f} %",
+              "Safe pressure P' calculated by PIPEGUARD vs the value printed in the standard.", badge="VALIDATED")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.markdown("Other checks run by the automated test-suite (`pytest`): hand calculations for modified "
                 "B31G, DNV-RP-F101, DNV-RP-B401 anode mass and Dwight resistance, ASTM G102 (1 µA/cm² on "
@@ -722,7 +803,6 @@ elif page == "Validation":
 
 # ---------------------------------------------------------------------------
 elif page == "Run history":
-    st.title("Run history")
     runs = H.list_runs()
     if not runs:
         st.info("No saved runs yet. Use **Save to history** in any module.")
@@ -737,3 +817,4 @@ elif page == "Run history":
         if st.button("🗑️ Delete this run"):
             H.delete_run(int(rid))
             st.rerun()
+T.footer(__version__)

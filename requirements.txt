@@ -1,6 +1,6 @@
 numpy>=1.26
 pandas>=2.1
-streamlit>=1.40
+streamlit>=1.51
 plotly>=5.20
 pytest>=8.0
 matplotlib>=3.8

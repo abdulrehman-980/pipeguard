@@ -16,5 +16,8 @@ test = ["pytest>=8.0"]
 [tool.setuptools]
 packages = ["pipeguard"]
 
+[tool.setuptools.package-data]
+pipeguard = ["assets/*.png"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

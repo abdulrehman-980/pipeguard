@@ -145,7 +145,7 @@ change: save the file, close the black window, start the app again and run
   The line looks like `num_in("Protected length (km)", 0.01, 2000.0, 20.0, key="m1_len")`:
   the numbers are **minimum, maximum, default**. Change only the last one.
 - **Change the colours or look.** Open `app/theme.py`: the colour codes are at the top
-  (`_SCHEMES`; the `navy` scheme is used). This file holds no calculations, so the results cannot change.
+  (`NAVY`, `COPPER`, `TEAL` ...). This file holds no calculations, so the results cannot change.
   The basic theme colours are also in `.streamlit/config.toml`.
 - **Add a steel grade.** In `pipeguard/data.py`, find `API5L_GRADES` and add a
   line like `"X90": (625.0, 695.0),` (SMYS, SMTS in MPa).

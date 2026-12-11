@@ -156,27 +156,34 @@ with st.sidebar:
         st.error("Wall thickness must be less than D/2.")
         st.stop()
     T.pipe_card(grade, D, t, smys, smts)
+    T.sidebar_footer()
 
 if page != "Overview":
     T.page_header(page)
 
 # ---------------------------------------------------------------------------
 if page == "Overview":
-    T.hero("PIPEGUARD", "Pipeline cathodic protection and integrity assessment",
-           ["DNV-RP-B401", "DNV-RP-F103", "ISO 15589-1/-2", "NACE SP0169", "ASTM G102", "NACE SP0775",
-            "ASME B31G", "DNV-RP-F101", "Monte Carlo reliability"])
-    T.section("Modules")
-    with st.container(border=True):
-        for i, p in enumerate(PAGES[1:]):
-            if i:
-                T.rule()
-            a, b, c = st.columns([5.2, 2.2, 1], vertical_alignment="center")
-            with a:
-                T.module_row(p)
-            with b:
-                T.basis_list(p)
-            c.button("Open", key=f"open_{p}", icon=":material/arrow_forward:", width="stretch",
-                     on_click=lambda p=p: st.session_state.update(nav=p))
+    T.hero("Cathodic protection design, CP potential assessment and corroded-pipeline remaining-life "
+           "screening in one validated engineering workbench.",
+           ["DNV-RP-B401", "ISO 15589-1", "NACE SP0169", "ASTM G102", "ASME B31G", "DNV-RP-F101",
+            "Monte Carlo"])
+    T.kpis([
+        dict(label="Line pipe", value=f"API 5L {grade}", sub=f"SMYS {smys:.0f} MPa · SMTS {smts:.0f} MPa",
+             status="accent"),
+        dict(label="Outside diameter × wall", value=f"{num(D, 1)} × {num(t, 2)}", unit="mm",
+             sub=f"D/t = {num(D / t, 1)}"),
+        dict(label="Design pressure", value=num(I.design_pressure(D, t, smys), 2), unit="MPa",
+             sub="Barlow, design factor F = 0.72"),
+        dict(label="Validation", value="7 / 7", sub="ASME B31G-1991 examples within 0.25 %", status="ok"),
+    ])
+    T.section("Engineering modules")
+    T.module_cards(PAGES[1:7])
+    T.section("Assessment workflow")
+    T.flow([("CP design", "Current demand, anodes or rectifier"),
+            ("CP verification", "Survey against potential criteria"),
+            ("Corrosion rate", "Wall-loss rate from field data"),
+            ("Remaining strength", "Failure pressure and remaining life"),
+            ("Reliability", "Probability of failure versus time")])
     T.note("<b>Academic screening tool.</b> Tabulated values are transcribed from the referenced standards for "
            "teaching. Verify them against the current licensed editions before any design decision. "
            "Line-pipe data in the sidebar apply to all modules.")
@@ -897,3 +904,4 @@ elif page == "Run history":
             H.delete_run(int(rid))
             st.rerun()
 
+T.footer(__version__)

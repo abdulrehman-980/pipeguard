@@ -1,4 +1,4 @@
-# 🛡️ PIPEGUARD
+# PIPEGUARD
 
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://share.streamlit.io/deploy?repository=abdulrehman-980/pipeguard&branch=main&mainModule=app/streamlit_app.py)
 
@@ -16,10 +16,10 @@ protection criteria), the metallurgy of line-pipe steels (API 5L grades, flow
 stress, hydrogen-embrittlement limits) and fracture-mechanics-based strength
 assessment (Folias bulging factor, B31G family).
 
-> 📦 **Release 1.0.0** – final course deliverable: app, 95 tests, validation, PDF reports,
+> **Release 1.0.0** – final course deliverable: app, 95 tests, validation, PDF reports,
 > project report + user guide and demo deck (`docs/`).
 
-> ⚠️ Academic screening tool. Data from standards is transcribed for teaching
+> **Note:** Academic screening tool. Data from standards is transcribed for teaching
 > and must be verified against the licensed edition before real use.
 
 ---
@@ -60,9 +60,9 @@ resets whenever the app restarts.
 | 3 | **Corrosion rate** | Rate from repeated ILI, icorr (Faraday) or LPR (Stern-Geary), mass-loss coupons, or pipe age; NACE severity category; feeds module 4 | ASTM G102, ASTM G1, NACE SP0775 |
 | 4 | **Remaining-life screening** | Failure pressure, safe pressure, ERF; **remaining life** under linear depth/length growth; re-inspection interval (half-life); acceptance curves d/t vs L at MAOP | ASME B31G-2012 (original & modified/0.85dL), DNV-RP-F101 Part B |
 | 5 | **Probabilistic remaining life** | Monte Carlo on ILI sizing error, growth rate, strength, wall, pressure and model error; burst and leak limit states solved exactly per sample; cumulative PoF vs time with ±2 SE band; reliability index β; time to target PoF; Spearman sensitivity of failure time to each input | CSA Z662 Annex O-style reliability-based assessment; Caleyo et al. (2002) |
-| ✓ | **Validation** | Reproduces the 7 worked examples of ASME B31G-1991 (all within 0.25 %) | see `validation/VALIDATION.md` |
-| 🗂 | **Run history** | Save, review, export (JSON/CSV) and delete runs | sqlite3 |
-| 📄 | **PDF reports** | One-click engineering report (inputs, results, charts, basis) on every module | ReportLab + matplotlib |
+| V | **Validation** | Reproduces the 7 worked examples of ASME B31G-1991 (all within 0.25 %) | see `validation/VALIDATION.md` |
+| H | **Run history** | Save, review, export (JSON/CSV) and delete runs | sqlite3 |
+| R | **PDF reports** | One-click engineering report (inputs, results, charts, basis) on every module | ReportLab + matplotlib |
 
 ## Key equations
 

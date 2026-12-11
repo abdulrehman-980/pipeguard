@@ -28,10 +28,10 @@ Everything runs on your own laptop. Nothing is uploaded anywhere.
 1. **Install Python 3.12.** Go to <https://www.python.org/downloads/>, download
    Python 3.12 for Windows and run the installer.
    On the **first screen, tick "Add python.exe to PATH"**, then click **Install Now**.
-   (If you already have Python 3.10 – 3.13, you can skip this step.)
+   (If you already have Python 3.10 or newer, you can skip this step.)
 2. **Unzip PIPEGUARD.** Right-click `pipeguard-v1.0.0-final.zip` → **Extract All…** →
    choose a simple place such as your Desktop or `C:\pipeguard` → **Extract**.
-   ⚠️ Do not run anything while you are still *inside* the zip.
+   **Note:** Do not run anything while you are still *inside* the zip.
 3. Open the extracted `pipeguard` folder and **double-click `START_PIPEGUARD.bat`**.
    - If Windows shows a blue box *"Windows protected your PC"*, click
      **More info** → **Run anyway**. This is normal for files you downloaded.
@@ -85,6 +85,8 @@ are wiped when it restarts.
 Open the app and keep the **default values** — they are the project's case
 study (a 508 mm × 9.5 mm API 5L X52 pipeline, 20 km long). The pipe size and
 steel grade in the **left sidebar** are shared by every module.
+Inputs you change are kept when you switch between modules; refresh the
+browser page (F5) to go back to the default values.
 
 Go through the modules **in this order** (1 → 2 → 3 → 4 → 5):
 
@@ -92,12 +94,12 @@ Go through the modules **in this order** (1 → 2 → 3 → 4 → 5):
 |---|---|---|---|
 | 1 | **Overview** | Just show it. | "Three questions: how much CP current, is it protected, how long will a corroded pipe last." |
 | 2 | **1 · CP current requirement** | Leave *Galvanic anodes*. Then click *Impressed current* to show the second design route. | Galvanic: demand ≈ **47.9 A initial / 30.7 A mean / 55.9 A final**, **43 anodes** about **465 m** apart (DNV-RP-B401). Coating breakdown grows with time, so the final demand is the highest. |
-| 3 | **2 · CP potential assessment** | First tab uses the built-in sample survey (25 km). Hover over the chart. Then open the *Attenuation* and *Reference electrode converter* tabs. | Criterion −850 mV CSE. **88.1 % compliant**, **2.88 km** not protected, mean IR drop **125 mV**. Each drain point protects about **56.7 km** each side. |
-| 4 | **3 · Corrosion rate** | Keep *Repeat inspections (ILI)*. | Rate **0.15 mm/y** = "High" (NACE SP0775). The green message says it is now passed to module 4. |
+| 3 | **2 · CP potential assessment** | First tab uses the built-in sample survey (25 km). Hover over the chart. Then open the *Attenuation* and *Reference electrode conversion* tabs. | Criterion −850 mV CSE. **88.1 % compliant**, **2.88 km** not protected, mean IR drop **125 mV**. Each drain point protects about **56.7 km** each side. |
+| 4 | **3 · Corrosion rate** | Keep *Repeat inspections (ILI)*. | Rate **0.15 mm/y** = "High" (NACE SP0775). The line *Rate applied to modules 4 and 5* confirms it is passed on. |
 | 5 | **4 · Remaining-life screening** | Just read the table and chart. | Three methods compared: B31G original **26.7 y**, modified B31G **22.4 y**, DNV-RP-F101 **23.7 y**. Shortest life 22.4 y → re-inspect within **11.2 y** (half-life rule). |
 | 6 | **5 · Probabilistic remaining life** | Change *Mean depth growth* to **0.20** (to match the report), keep the rest. | Monte Carlo: probability of failure reaches 1 in 1000 after **4.6 y**, while the simple deterministic answer is **10.6 y** — uncertainty matters. The sensitivity bar chart shows the growth rate is the most important input. |
 | 7 | **Validation** | Show the table. | All 7 ASME B31G-1991 worked examples reproduced within **0.25 %**. |
-| 8 | Any module | Click **📄 Download PDF report**, then **💾 Save to history**, then open **Run history**. | One-click engineering report; runs are stored in an SQLite database. |
+| 8 | Any module | Click **PDF report**, then **Save run**, then open **Run history**. | One-click engineering report; runs are stored in an SQLite database. |
 
 *Why the numbers might differ:* module 4 and 5 take the corrosion rate from
 module 3. If you open module 4 before module 3, it uses 0.20 mm/y and shows

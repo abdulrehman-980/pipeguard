@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Cathodic protection design, CP potential assessment and corroded-pipeline remaining-life screening"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.26", "pandas>=2.1", "streamlit>=1.51", "plotly>=5.20"]
+dependencies = ["numpy>=1.26", "pandas>=2.1", "streamlit>=1.52", "plotly>=5.20"]
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]

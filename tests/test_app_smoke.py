@@ -24,4 +24,4 @@ def test_pdf_report_offered(page, tmp_path, monkeypatch):
     at.sidebar.radio[0].set_value(page).run()
     assert not any("PDF report could not" in w.value for w in at.warning)
     labels = [el.proto.label for el in at.get("download_button")]
-    assert "📄 Download PDF report" in labels
+    assert "PDF report" in labels

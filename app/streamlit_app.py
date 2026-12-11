@@ -103,8 +103,8 @@ def pchart(fig: go.Figure) -> None:
 
 def report_bar(module: str, inputs: dict, outputs: dict, make_pdf, filename: str, key: str) -> None:
     """PDF report, JSON export and save-to-history for the current analysis."""
-    T.section("Report and records")
-    c1, c2, c3, c4 = st.columns([1.15, 1.05, 2.4, 1], vertical_alignment="bottom")
+    T.section("Report")
+    c1, c2, c3, _ = st.columns([1, 1, 1, 3], vertical_alignment="bottom")
     c1.download_button("PDF report", make_pdf, file_name=filename, mime="application/pdf", key=f"pdf_{key}",
                        type="primary", icon=":material/picture_as_pdf:", width="stretch",
                        help="Engineering report of the current inputs and results (generated on click).")
@@ -112,10 +112,11 @@ def report_bar(module: str, inputs: dict, outputs: dict, make_pdf, filename: str
                                                            "outputs": outputs}), indent=2),
                        file_name=f"pipeguard_{module}.json", mime="application/json", key=f"json_{key}",
                        icon=":material/data_object:", width="stretch")
-    label = c3.text_input("Run label", key=f"lbl_{key}", placeholder="e.g. KP 12.4 defect, 2026 ILI")
-    if c4.button("Save run", key=f"save_{key}", icon=":material/save:", width="stretch"):
-        rid = H.save_run(module, inputs, outputs, label)
-        st.toast(f"Run #{rid} saved to history.")
+    with c3.popover("Save run", icon=":material/save:", width="stretch"):
+        label = st.text_input("Run label", key=f"lbl_{key}", placeholder="e.g. KP 12.4 defect, 2026 ILI")
+        if st.button("Save to run history", key=f"save_{key}", type="primary", width="stretch"):
+            rid = H.save_run(module, inputs, outputs, label)
+            st.toast(f"Run #{rid} saved to history.")
 
 
 def table(df: pd.DataFrame, **col_formats) -> None:
@@ -155,7 +156,6 @@ with st.sidebar:
         st.error("Wall thickness must be less than D/2.")
         st.stop()
     T.pipe_card(grade, D, t, smys, smts)
-    T.sidebar_footer()
 
 if page != "Overview":
     T.page_header(page)
@@ -165,18 +165,11 @@ if page == "Overview":
     T.hero("PIPEGUARD", "Pipeline cathodic protection and integrity assessment",
            ["DNV-RP-B401", "DNV-RP-F103", "ISO 15589-1/-2", "NACE SP0169", "ASTM G102", "NACE SP0775",
             "ASME B31G", "DNV-RP-F101", "Monte Carlo reliability"])
-    T.kpis([
-        dict(label="Line pipe", value=f"API 5L {grade}", sub=f"SMYS {smys:.0f} MPa · SMTS {smts:.0f} MPa",
-             status="accent"),
-        dict(label="Outside diameter × wall", value=f"{num(D, 1)} × {num(t, 2)}", unit="mm",
-             sub=f"D/t = {num(D / t, 1)}"),
-        dict(label="Design pressure", value=num(I.design_pressure(D, t, smys), 2), unit="MPa",
-             sub="Barlow, design factor F = 0.72"),
-        dict(label="Validation", value="7 / 7", sub="ASME B31G-1991 examples within 0.25 %", status="ok"),
-    ])
     T.section("Modules")
-    for p in PAGES[1:]:
-        with st.container(border=True):
+    with st.container(border=True):
+        for i, p in enumerate(PAGES[1:]):
+            if i:
+                T.rule()
             a, b, c = st.columns([5.2, 2.2, 1], vertical_alignment="center")
             with a:
                 T.module_row(p)
@@ -184,12 +177,6 @@ if page == "Overview":
                 T.basis_list(p)
             c.button("Open", key=f"open_{p}", icon=":material/arrow_forward:", width="stretch",
                      on_click=lambda p=p: st.session_state.update(nav=p))
-    T.section("Assessment workflow")
-    T.flow([("M1", "CP design", "Current demand, anodes or rectifier"),
-            ("M2", "CP verification", "Survey against potential criteria"),
-            ("M3", "Corrosion rate", "Wall-loss rate from field data"),
-            ("M4", "Remaining strength", "Failure pressure and remaining life"),
-            ("M5", "Reliability", "Probability of failure versus time")])
     T.note("<b>Academic screening tool.</b> Tabulated values are transcribed from the referenced standards for "
            "teaching. Verify them against the current licensed editions before any design decision. "
            "Line-pipe data in the sidebar apply to all modules.")
@@ -406,7 +393,8 @@ elif page == "1 · CP current requirement":
 elif page == "2 · CP potential assessment":
     c1, c2 = st.columns([1, 2.4], gap="medium")
     with c1.container(border=True):
-        st.markdown("**Protection criteria** · ISO 15589-1 Table 1")
+        st.markdown("**Protection criteria**")
+        st.caption("ISO 15589-1:2015 Table 1")
         temp = num_in("Pipe temperature (°C)", -10.0, 120.0, 20.0, key="m2_temp")
         rs = num_in("Soil resistivity (Ω·m)", 1.0, 10000.0, 50.0, key="m2_rs")
         srb = check_in("Anaerobic soil / SRB present", key="m2_srb")
@@ -548,9 +536,10 @@ elif page == "3 · Corrosion rate":
     method = radio_in("Data source", ["Repeat inspections (ILI)", "Electrochemical (icorr / LPR)",
                                       "Mass-loss coupon", "Pipe age"], key="m3_method", horizontal=True,
                       label_visibility="collapsed")
-    metal = sel_in("Metal", list(DATA.METALS), key="m3_metal")
+    cm, cc = st.columns([1, 3], vertical_alignment="bottom")
+    metal = sel_in("Metal", list(DATA.METALS), key="m3_metal", where=cm)
     EW, rho = DATA.METALS[metal]["EW"], DATA.METALS[metal]["rho"]
-    st.caption(f"Equivalent weight {EW} g/eq · density {rho} g/cm³")
+    cc.caption(f"Equivalent weight {EW} g/eq · density {rho} g/cm³")
     try:
         if method.startswith("Repeat"):
             c = st.columns(4)
@@ -607,7 +596,9 @@ elif page == "3 · Corrosion rate":
     fig.add_scatter(x=yrs, y=t - cr * yrs, name="Remaining wall", line=dict(color=BLUE, width=2))
     fig.add_hline(y=0.2 * t, line=dict(color=CRITICAL, dash="dash", width=1),
                   annotation_text="20 % of nominal wall (d/t = 0.8)")
-    pchart(fig_layout(fig, "Remaining wall thickness vs. time", "Time from now (y)", "Wall thickness (mm)"))
+    fig_layout(fig, "Remaining wall thickness vs. time", "Time from now (y)", "Wall thickness (mm)", height=360)
+    fig.update_yaxes(range=[0, t * 1.05])
+    pchart(fig)
     report_bar("corrosion_rate", dict(method=method, metal=metal), dict(rate_mm_y=cr),
                lambda: R.report_corrosion(PIPE, method, {"Metal": metal, "EW / density": f"{EW} g/eq / {rho} g/cm³"},
                                           cr),
@@ -697,7 +688,7 @@ elif page == "4 · Remaining-life screening":
             Ls, dts = curves[m]
             fig.add_scatter(x=Ls, y=dts, name=m, line=dict(color=colors[m], width=2))
         fig.add_scatter(x=[L0], y=[d0 / t], mode="markers", name="Defect (current)",
-                        marker=dict(color="#191919", size=11, symbol="x"))
+                        marker=dict(color=T.S["plot_ink"], size=11, symbol="x"))
         rlm = lives["B31G modified"]
         fig.add_scatter(x=rlm.length_series, y=np.array(rlm.depth_series) / t, mode="lines",
                         name="Predicted growth", line=dict(color=GREY, dash="dot", width=1.5))
@@ -721,9 +712,6 @@ elif page == "4 · Remaining-life screening":
 
 # ---------------------------------------------------------------------------
 elif page == "5 · Probabilistic remaining life":
-    st.caption("Monte Carlo simulation. Each sample is one realisation of the defect, material and loading; "
-               "burst (Pf = operating pressure) and leak (d = 0.8t) times are solved per sample. "
-               "PoF(T) is the fraction of samples failed by year T.")
     T.section("Random variables and simulation settings")
     c1, c2, c3, c4 = st.columns(4, border=True)
     with c1:
@@ -784,8 +772,8 @@ elif page == "5 · Probabilistic remaining life":
         dict(label="Deterministic life", value=num(det.years, 1), unit="y", sub="module 4 method, SF 1.39",
              help="Module 4 calculation at mean inputs, for comparison."),
         dict(label="Median failure time", value=num(summ["median_failure_year"], 1), unit="y"),
-        dict(label=f"PoF at {num(horizon, 0)} y", value=f"{summ['pof_at_horizon']:.2%}", sub=f"N = {n:,}"),
-        dict(label="Failures by burst", value="–" if bs != bs else f"{bs:.0%}", sub="remainder: leak",
+        dict(label=f"PoF at {num(horizon, 0)} y", value=num(100 * summ['pof_at_horizon'], 2), unit="%", sub=f"N = {n:,}"),
+        dict(label="Failures by burst", value="–" if bs != bs else num(100 * bs, 0), unit="" if bs != bs else "%", sub="remainder: leak",
              status="warn" if bs == bs and bs > 0.5 else "ok",
              help="Remaining failures are leaks (d reaches 0.8t first); leak-before-break is the safer mode."),
     ])
@@ -797,7 +785,7 @@ elif page == "5 · Probabilistic remaining life":
         lo = np.clip(res.pof_total - 2 * se, 1e-12, 1)
         hi = np.clip(res.pof_total + 2 * se, 1e-12, 1)
         fig.add_scatter(x=np.r_[res.years, res.years[::-1]], y=np.r_[hi, lo[::-1]], fill="toself",
-                        fillcolor="rgba(37,125,224,0.15)", line=dict(width=0), name="±2 SE (total)",
+                        fillcolor=T.rgba(BLUE, 0.15), line=dict(width=0), name="±2 SE (total)",
                         hoverinfo="skip")
         fig.add_scatter(x=res.years, y=res.pof_total, name="Total", line=dict(color=BLUE, width=2.5))
         fig.add_scatter(x=res.years, y=res.pof_burst, name="Burst", line=dict(color=ORANGE, width=2))
@@ -807,8 +795,9 @@ elif page == "5 · Probabilistic remaining life":
                            showarrow=False, yanchor="bottom")  # log axis: annotation y is log10
         if math.isfinite(det.years):
             fig.add_vline(x=det.years, line=dict(color=GREY, dash="dot"),
-                          annotation_text="Deterministic", annotation_position="bottom right")
-        fig.update_yaxes(type="log", range=[math.log10(max(0.5 / n, 1e-6)), 0], exponentformat="power")
+                          annotation_text=f"Deterministic {num(det.years, 1)} y ", annotation_position="top left")
+        fig.update_yaxes(type="log", range=[math.log10(max(0.5 / n, 1e-6)), 0], exponentformat="power", dtick=1,
+                         minor=dict(ticks="inside", ticklen=2, showgrid=False))
         pchart(fig_layout(fig, "Cumulative probability of failure", "Time from now (y)", "PoF"))
     with right:
         sens = res.sensitivity
@@ -838,7 +827,7 @@ elif page == "5 · Probabilistic remaining life":
         tf = tf[np.isfinite(tf)]
         fig = go.Figure()
         fig.add_histogram(x=tf, nbinsx=40, marker_color=BLUE, name="Failures",
-                          marker_line=dict(color="white", width=1))
+                          marker_line=dict(color=T.S["panel"], width=1))
         lay = fig_layout(fig, f"Failure-time distribution ({tf.size:,} of {n:,} samples within {num(horizon, 0)} y)",
                          "Failure time (y)", "Samples")
         lay.update_layout(hovermode="closest", showlegend=False, bargap=0.02)
@@ -908,4 +897,3 @@ elif page == "Run history":
             H.delete_run(int(rid))
             st.rerun()
 
-T.footer(__version__)

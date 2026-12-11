@@ -8,19 +8,48 @@ from __future__ import annotations
 
 import html
 import math
+import os
 
 import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-# --- colours ------------------------------------------------------------------
-# Interface: pipeline-steel navy, coating teal, anode-copper accent.
-NAVY, NAVY_2, STEEL, LINE, PAPER = "#0c1f33", "#163a5c", "#52606e", "#d5dde6", "#f4f6f9"
-COPPER, TEAL = "#c0692a", "#0f8b8d"
-# Charts: validated categorical palette (order fixed) and status colours.
-BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
-GOOD, WARNING, SERIOUS, CRITICAL = "#0aac23", "#fbb315", "#f18a59", "#dc3c3d"
-GREY = "#8a8a8a"
+# --- colour schemes ---------------------------------------------------------------
+_SCHEMES = {
+    # navy sidebar, white work area, copper accent
+    "navy": dict(dark=False, bg="#ffffff", panel="#ffffff", ink="#13202d", muted="#5b6875", line="#dde2e8",
+                 soft="#f5f7f9", accent="#b85f24", accent_hover="#9c4f1d", head="#0c1f33",
+                 side_bg="#0c1f33", side_ink="#e6edf3", side_muted="#8ea2b5", side_line="rgba(255,255,255,.09)",
+                 side_input="#132b44", side_input_line="#25425e", side_sel="rgba(255,255,255,.07)",
+                 plot_ink="#1b2733", plot_axis="#3b4652", plot_grid="#eef1f4",
+                 colorway=["#1f5a96", "#c8553d", "#2a8c82", "#6e58a8", "#8b949c"]),
+    # all-light technical document style
+    "paper": dict(dark=False, bg="#ffffff", panel="#ffffff", ink="#111111", muted="#5f6368", line="#e1e3e6",
+                  soft="#f6f7f8", accent="#1d4f91", accent_hover="#163d71", head="#111111",
+                  side_bg="#f6f7f8", side_ink="#1d1d1f", side_muted="#6b7076", side_line="#e1e3e6",
+                  side_input="#ffffff", side_input_line="#d5d8dc", side_sel="#e6eaf0",
+                  plot_ink="#111111", plot_axis="#222222", plot_grid="#f0f0f0",
+                  colorway=["#1d4f91", "#c0392b", "#16866f", "#7d5ba6", "#7f7f7f"]),
+    # dark control-room style
+    "slate": dict(dark=True, bg="#0f161d", panel="#151e27", ink="#e4e9ee", muted="#93a0ad", line="#26323e",
+                  soft="#18222c", accent="#e08a3c", accent_hover="#c97730", head="#ffffff",
+                  side_bg="#0a1015", side_ink="#e4e9ee", side_muted="#7f8c99", side_line="#1e2933",
+                  side_input="#151e27", side_input_line="#2a3743", side_sel="rgba(255,255,255,.06)",
+                  plot_ink="#d5dce3", plot_axis="#8592a0", plot_grid="#1f2a35",
+                  colorway=["#5aa9e6", "#f08a4b", "#3fc1b0", "#b39ddb", "#9aa5b1"]),
+}
+STYLE = os.environ.get("PG_STYLE", "navy")
+S = _SCHEMES.get(STYLE, _SCHEMES["navy"])
+
+# names used by the screens
+NAVY, STEEL, LINE, COPPER = S["head"], S["muted"], S["line"], S["accent"]
+BLUE, ORANGE, AQUA, VIOLET, GREY = S["colorway"]
+GOOD, WARNING, SERIOUS, CRITICAL = ("#2e9e44", "#d99a12", "#e0784a", "#d23f3f")
+def rgba(hex_colour: str, alpha: float) -> str:
+    h = hex_colour.lstrip("#")
+    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
+
+
 FONT = '"Source Sans Pro", "Source Sans 3", "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 MINUS = "−"
 
@@ -130,183 +159,155 @@ MODULES = {
                         basis=["sqlite3"]),
 }
 
-# --- Plotly template --------------------------------------------------------------
-_tpl = go.layout.Template(pio.templates["plotly_white"])
+# --- Plotly template: journal-figure look (boxed axes, inward ticks, faint grid) -------
+_tpl = go.layout.Template(pio.templates["simple_white"])
+_axis = dict(showline=True, linecolor=S["plot_axis"], linewidth=1, mirror="ticks", ticks="inside", ticklen=4,
+             tickcolor=S["plot_axis"], showgrid=True, gridcolor=S["plot_grid"], gridwidth=1, zeroline=False,
+             title=dict(font=dict(size=12.5, color=S["plot_ink"])), automargin=True)
 _tpl.layout.update(
-    font=dict(family=FONT, size=12.5, color="#243444"),
-    title=dict(font=dict(size=14, color=NAVY), x=0.012, xanchor="left"),
-    colorway=[BLUE, ORANGE, AQUA, VIOLET, GREY],
-    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#ffffff",
-    hoverlabel=dict(bgcolor="#ffffff", bordercolor=LINE, font=dict(family=FONT, color=NAVY)),
-    xaxis=dict(gridcolor="#edf1f5", linecolor="#aab6c2", ticks="outside", tickcolor="#aab6c2",
-               zeroline=False),
-    yaxis=dict(gridcolor="#edf1f5", linecolor="#aab6c2", ticks="outside", tickcolor="#aab6c2",
-               zeroline=False),
+    font=dict(family=FONT, size=12, color=S["plot_ink"]),
+    title=dict(font=dict(size=13.5, color=S["plot_ink"]), x=0, xanchor="left", xref="paper"),
+    colorway=S["colorway"],
+    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor=S["panel"],
+    hoverlabel=dict(bgcolor=S["panel"], bordercolor=S["line"], font=dict(family=FONT, size=12, color=S["plot_ink"])),
+    xaxis=_axis, yaxis=_axis,
 )
+_tpl.layout.shapedefaults = dict(opacity=1, line=dict(width=1.2))
+_tpl.data.scatter = [go.Scatter(line=dict(width=1.8), marker=dict(size=6))]
 pio.templates["pipeguard"] = _tpl
 
-PLOT_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"],
-               "toImageButtonOptions": {"format": "png", "scale": 2}}
+PLOT_CONFIG = {"displaylogo": False, "displayModeBar": "hover",
+               "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d", "zoomIn2d", "zoomOut2d"],
+               "toImageButtonOptions": {"format": "png", "scale": 3}}
 
 
-def fig_layout(fig: go.Figure, title: str, x: str, y: str, height: int = 420) -> go.Figure:
-    # room for the legend above the plot: about three entries per row on a half-width chart
+def fig_layout(fig: go.Figure, title: str, x: str, y: str, height: int = 400) -> go.Figure:
     n_leg = sum(1 for tr in fig.data if tr.name and tr.showlegend is not False)
-    top = 50 + 21 * math.ceil(n_leg / 3) if n_leg > 1 else 50
+    top = 44 + 19 * math.ceil(n_leg / 3) if n_leg > 1 else 44
     fig.update_layout(
         template="pipeguard", height=height, hovermode="x unified",
-        title=dict(text=f"<b>{title}</b>", yref="container", y=1, yanchor="top", pad=dict(t=13)),
-        xaxis_title=x, yaxis_title=y, margin=dict(l=18, r=22, t=top, b=18),
-        legend=dict(orientation="h", yanchor="bottom", y=1.015, xanchor="left", x=0, font=dict(size=11.5),
-                    bgcolor="rgba(0,0,0,0)"),
+        title=dict(text=title, xref="container", x=0, yref="container", y=1, yanchor="top", pad=dict(t=8, l=6)),
+        xaxis_title=x, yaxis_title=y, margin=dict(l=8, r=14, t=top, b=8),
+        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0, font=dict(size=11.5),
+                    bgcolor="rgba(0,0,0,0)", itemwidth=30, tracegroupgap=0),
     )
-    fig.update_xaxes(showline=True, mirror=True, showgrid=True, title_font=dict(size=12.5, color=STEEL))
-    fig.update_yaxes(showline=True, mirror=True, showgrid=True, title_font=dict(size=12.5, color=STEEL))
-    # keep reference-line labels (MAOP, Ep, d/t = 0.8 ...) inside the plot area
-    fig.update_annotations(xanchor="right", font=dict(size=11, color=STEEL), bgcolor="rgba(255,255,255,.8)")
+    # reference-line labels (MAOP, Ep, d/t = 0.8 ...) stay inside the plot area
+    fig.update_annotations(xanchor="right", font=dict(size=11, color=S["muted"]), bgcolor="rgba(0,0,0,0)")
+    fig.update_shapes(opacity=1)
     return fig
 
 
-# --- CSS ----------------------------------------------------------------------------
-_CSS = f"""
+# --- CSS ------------------------------------------------------------------------------
+_CSS = """
 <style>
-[data-testid="stAppViewContainer"] {{
-  background-color:{PAPER};
-  background-image: linear-gradient(rgba(22,58,92,.03) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(22,58,92,.03) 1px, transparent 1px);
-  background-size: 24px 24px; }}
-[data-testid="stHeader"] {{ background: transparent; }}
-[data-testid="stDecoration"], [data-testid="stAppDeployButton"] {{ display:none; }}
-[data-testid="stMainBlockContainer"], .block-container {{ padding-top: 2rem; max-width: 1440px; }}
-h1, h2, h3, h4 {{ color:{NAVY}; }}
-[data-testid="stCaptionContainer"] p {{ color:{STEEL}; }}
+[data-testid="stAppViewContainer"] { background:%(bg)s; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stDecoration"], [data-testid="stAppDeployButton"] { display:none; }
+[data-testid="stMainBlockContainer"], .block-container { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1320px; }
+h1, h2, h3, h4 { color:%(head)s; }
+[data-testid="stCaptionContainer"] p { color:%(muted)s; }
+hr { border-color:%(line)s !important; }
 
-/* ---------- sidebar ---------- */
-[data-testid="stSidebar"] {{ background:{NAVY} !important; border-right: 2px solid {COPPER}; }}
-[data-testid="stSidebar"][aria-expanded="true"] {{ min-width:320px !important; max-width:320px !important; }}
-[data-testid="stSidebar"] * {{ color:#d6e0e9; }}
-[data-testid="stSidebarHeader"] {{ height: .6rem; padding-top: .6rem; }}
-[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding-top: .3rem; }}
-.pg-brand {{ display:flex; gap:.7rem; align-items:center; padding:.1rem 0 .85rem 0;
-  border-bottom:1px solid rgba(255,255,255,.10); margin-bottom:.55rem; }}
-.pg-brand-mark {{ width:42px; height:42px; border-radius:8px; display:flex; align-items:center;
-  justify-content:center; background:{COPPER}; }}
-.pg-brand-name {{ font-size:1.28rem; font-weight:700; letter-spacing:.12em; color:#fff !important; line-height:1.1; }}
-.pg-brand-sub {{ font-size:.76rem; color:#93a8bc !important; white-space:nowrap; }}
-.pg-side-h {{ font-size:.68rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
-  color:#8aa0b5 !important; margin:.35rem 0 .3rem 0; }}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] > label {{ display:none; }}
-[data-testid="stSidebar"] [data-testid="stRadio"], [data-testid="stSidebar"] .stRadio {{ width:100% !important; }}
-[data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stRadio"]) {{ width:100% !important; }}
-[data-testid="stSidebar"] [role="radiogroup"] {{ gap:1px; width:100%; display:flex; flex-direction:column; }}
-[data-testid="stSidebar"] [role="radiogroup"] > div {{ width:100%; }}
-[data-testid="stSidebar"] [role="radiogroup"] label {{
-  width:100%; margin:0; padding:.38rem .7rem; border-radius:5px; border-left:3px solid transparent;
-  cursor:pointer; box-sizing:border-box; display:flex !important; }}
+/* sidebar */
+[data-testid="stSidebar"] { background:%(side_bg)s !important; border-right:1px solid %(side_line)s; }
+[data-testid="stSidebar"][aria-expanded="true"] { min-width:292px !important; max-width:292px !important; }
+[data-testid="stSidebar"] * { color:%(side_ink)s; }
+[data-testid="stSidebarHeader"] { height:.5rem; padding-top:.5rem; }
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top:.2rem; }
+.pg-brand { display:flex; gap:.6rem; align-items:center; padding:.1rem 0 1rem .15rem; }
+.pg-brand-mark { width:30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+  background:%(accent)s; }
+.pg-brand-name { font-size:1.08rem; font-weight:700; letter-spacing:.14em; color:%(side_ink)s !important; line-height:1.1; }
+.pg-brand-sub { font-size:.72rem; color:%(side_muted)s !important; white-space:nowrap; letter-spacing:.02em; }
+.pg-side-h { font-size:.66rem; font-weight:600; letter-spacing:.11em; text-transform:uppercase;
+  color:%(side_muted)s !important; margin:.2rem 0 .3rem .15rem; }
+[data-testid="stSidebar"] [data-testid="stRadio"] > label { display:none; }
+[data-testid="stSidebar"] [data-testid="stRadio"], [data-testid="stSidebar"] .stRadio { width:100%% !important; }
+[data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stRadio"]) { width:100%% !important; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap:0; width:100%%; display:flex; flex-direction:column; }
+[data-testid="stSidebar"] [role="radiogroup"] > div { width:100%%; }
+[data-testid="stSidebar"] [role="radiogroup"] label { width:100%%; margin:0; padding:.36rem .6rem; border-radius:4px;
+  cursor:pointer; box-sizing:border-box; display:flex !important; position:relative; }
 [data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child,
-[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child {{ display:none; }}
-[data-testid="stSidebar"] [role="radiogroup"] label p {{ font-size:.92rem; color:#c4d1dd; }}
-[data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,.06); }}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
-  background: rgba(192,105,42,.20); border-left-color:{COPPER}; }}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {{ color:#fff; font-weight:600; }}
-[data-testid="stSidebar"] hr {{ margin: .55rem 0 !important; border-color: rgba(255,255,255,.10); }}
+[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display:none; }
+[data-testid="stSidebar"] [role="radiogroup"] label p { font-size:.9rem; color:%(side_muted)s; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover p { color:%(side_ink)s; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background:%(side_sel)s; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked)::before { content:""; position:absolute; left:0;
+  top:.45rem; bottom:.45rem; width:2px; background:%(accent)s; border-radius:1px; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { color:%(side_ink)s; font-weight:600; }
+[data-testid="stSidebar"] hr { margin:.7rem 0 !important; border-color:%(side_line)s !important; }
 [data-testid="stSidebar"] [data-baseweb="select"] > div, [data-testid="stSidebar"] [data-baseweb="input"],
-[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] {{
-  background:#15314b !important; border-color:#294865 !important; }}
-[data-testid="stSidebar"] input {{ color:#fff !important; -webkit-text-fill-color:#fff; }}
-[data-testid="stSidebar"] button {{ background:#15314b !important; }}
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ color:#a6b8c9; font-size:.84rem; }}
-.pg-pipe-card {{ background: rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.10); border-radius:6px;
-  padding:.6rem .75rem; display:flex; gap:.8rem; align-items:center; margin-top:.25rem; }}
-.pg-pipe-card table {{ border:none; margin:0; font-size:.8rem; }}
-.pg-pipe-card td {{ border:none; padding:1px 8px 1px 0; color:#a6b8c9; white-space:nowrap; }}
-.pg-pipe-card td.v {{ color:#fff; font-weight:600; font-variant-numeric: tabular-nums; }}
-.pg-side-foot {{ font-size:.72rem; color:#7d93a8 !important; margin-top:.9rem; line-height:1.45; }}
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] {
+  background:%(side_input)s !important; border-color:%(side_input_line)s !important; }
+[data-testid="stSidebar"] input { color:%(side_ink)s !important; -webkit-text-fill-color:%(side_ink)s; }
+[data-testid="stSidebar"] button { background:%(side_input)s !important; }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color:%(side_muted)s; font-size:.82rem; }
+.pg-props { display:grid; grid-template-columns:auto 1fr; gap:.15rem .9rem; font-size:.8rem; margin:.35rem .15rem 0 .15rem; }
+.pg-props span { color:%(side_muted)s !important; }
+.pg-props b { color:%(side_ink)s !important; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
 
-/* ---------- page furniture ---------- */
-.pg-hero {{ position:relative; overflow:hidden; border-radius:6px; padding:1.5rem 1.8rem; margin-bottom:1.1rem;
-  background:{NAVY}; border-bottom:3px solid {COPPER}; }}
-.pg-hero .t {{ color:#fff; font-size:2rem; font-weight:700; letter-spacing:.1em; line-height:1.15; }}
-.pg-hero .s {{ color:#c9d6e2; font-size:1.02rem; margin-top:.25rem; }}
-.pg-hero .b {{ color:#8fa6bb; font-size:.86rem; margin-top:.9rem; max-width:64%; }}
-.pg-hero svg.pg-hero-art {{ position:absolute; right:1.8rem; top:50%; transform:translateY(-50%); }}
-.pg-head {{ display:flex; gap:1rem; align-items:center; background:#fff; border:1px solid {LINE};
-  border-left:4px solid {COPPER}; border-radius:6px; padding:.85rem 1.15rem; margin-bottom:1rem; }}
-.pg-head-icon {{ flex:0 0 46px; height:46px; border-radius:6px; display:flex; align-items:center;
-  justify-content:center; background:{NAVY}; color:#fff; }}
-.pg-crumb {{ font-size:.78rem; color:{STEEL}; }}
-.pg-crumb b {{ color:{COPPER}; font-weight:700; margin-right:.35rem; }}
-.pg-head h1 {{ font-size:1.55rem; font-weight:700; margin:.05rem 0 .1rem 0; padding:0; }}
-.pg-head .scope {{ color:{STEEL}; font-size:.92rem; margin:0; }}
-.pg-head .basis {{ margin-left:auto; text-align:right; font-size:.78rem; color:{STEEL}; min-width:190px; }}
-.pg-head .basis div {{ color:{NAVY_2}; font-weight:600; font-size:.82rem; line-height:1.5; }}
-.pg-section {{ display:flex; align-items:center; gap:.5rem; font-size:.74rem; font-weight:700; letter-spacing:.09em;
-  text-transform:uppercase; color:{NAVY_2}; margin:.9rem 0 .5rem 0; }}
-.pg-section::after {{ content:""; flex:1; height:1px; background:{LINE}; }}
+/* page header */
+.pg-head { display:flex; align-items:flex-end; gap:1.5rem; padding:0 0 .9rem 0; margin-bottom:1.1rem;
+  border-bottom:1px solid %(line)s; }
+.pg-crumb { font-size:.72rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:%(accent)s; }
+.pg-head h1 { font-size:1.65rem; font-weight:700; margin:.1rem 0 .15rem 0; padding:0; letter-spacing:-.01em; }
+.pg-head .scope { color:%(muted)s; font-size:.93rem; margin:0; }
+.pg-head .basis { margin-left:auto; text-align:right; font-size:.8rem; color:%(muted)s; white-space:nowrap; }
+.pg-section { font-size:.7rem; font-weight:600; letter-spacing:.11em; text-transform:uppercase; color:%(muted)s;
+  margin:1.3rem 0 .55rem 0; }
 
-/* ---------- KPI tiles ---------- */
-.pg-kpis {{ display:grid; gap:.65rem; margin:.25rem 0 .9rem 0; }}
-.pg-kpi {{ background:#fff; border:1px solid {LINE}; border-radius:6px; padding:.65rem .9rem .6rem .9rem;
-  border-top:3px solid #9aabbc; min-width:0; }}
-.pg-kpi .l {{ font-size:.8rem; font-weight:600; color:{STEEL}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.pg-kpi .v {{ font-size:1.6rem; font-weight:700; color:{NAVY}; line-height:1.25; font-variant-numeric: tabular-nums;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.pg-kpi .v span {{ font-size:.9rem; font-weight:600; color:{STEEL}; margin-left:.25rem; }}
-.pg-kpi .s {{ font-size:.77rem; color:{STEEL}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.pg-kpi.ok {{ border-top-color:{GOOD}; }} .pg-kpi.ok .v {{ color:#08731b; }}
-.pg-kpi.warn {{ border-top-color:{WARNING}; }}
-.pg-kpi.bad {{ border-top-color:{CRITICAL}; }} .pg-kpi.bad .v {{ color:#b42a2b; }}
-.pg-kpi.accent {{ border-top-color:{COPPER}; }}
+/* result figures */
+.pg-kpis { display:grid; gap:0; margin:.2rem 0 1rem 0; border:1px solid %(line)s; border-radius:6px; background:%(panel)s; }
+.pg-kpi { padding:.7rem 1rem .65rem 1rem; min-width:0; border-left:1px solid %(line)s; }
+.pg-kpi:first-child { border-left:none; }
+.pg-kpi .l { font-size:.78rem; color:%(muted)s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pg-kpi .v { font-size:1.55rem; font-weight:600; color:%(head)s; line-height:1.3; font-variant-numeric:tabular-nums;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:-.01em; }
+.pg-kpi .v span { font-size:.85rem; font-weight:500; color:%(muted)s; margin-left:.25rem; }
+.pg-kpi .s { font-size:.75rem; color:%(muted)s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pg-kpi.ok .v { color:%(ok)s; } .pg-kpi.bad .v { color:%(bad)s; } .pg-kpi.warn .v { color:%(warn)s; }
 
-/* ---------- verdict banner ---------- */
-.pg-verdict {{ display:flex; gap:.8rem; align-items:center; border-radius:6px; padding:.7rem 1rem;
-  margin:.15rem 0 .9rem 0; border:1px solid; border-left-width:4px; }}
-.pg-verdict .t {{ font-weight:700; font-size:1rem; }}
-.pg-verdict .d {{ font-size:.88rem; opacity:.95; }}
-.pg-verdict .badge {{ margin-left:auto; font-size:.72rem; font-weight:700; letter-spacing:.08em; padding:.22rem .6rem;
-  border-radius:4px; color:#fff; white-space:nowrap; }}
-.pg-verdict.ok   {{ background:#f0f9f1; border-color:#b8dfbf; border-left-color:#0a8f20; color:#0b5d19; }} .pg-verdict.ok .badge {{ background:#0a8f20; }}
-.pg-verdict.warn {{ background:#fff8e8; border-color:#f0d394; border-left-color:#c98a06; color:#6e4700; }} .pg-verdict.warn .badge {{ background:#c98a06; }}
-.pg-verdict.bad  {{ background:#fdf0f0; border-color:#efbcbc; border-left-color:#c23233; color:#8f1d1e; }} .pg-verdict.bad .badge {{ background:#c23233; }}
-.pg-verdict.info {{ background:#f0f5fb; border-color:#c3d6ea; border-left-color:{NAVY_2}; color:#123f69; }} .pg-verdict.info .badge {{ background:{NAVY_2}; }}
+/* verdict line */
+.pg-verdict { display:flex; gap:.75rem; align-items:center; padding:.65rem .9rem; margin:.1rem 0 .9rem 0;
+  border-radius:6px; border:1px solid %(line)s; border-left:3px solid; background:%(panel)s; }
+.pg-verdict svg { flex:0 0 auto; }
+.pg-verdict .t { font-weight:600; font-size:.98rem; color:%(head)s; }
+.pg-verdict .d { font-size:.86rem; color:%(muted)s; }
+.pg-verdict .badge { margin-left:auto; font-size:.7rem; font-weight:700; letter-spacing:.09em; white-space:nowrap; }
+.pg-verdict.ok { border-left-color:%(ok)s; } .pg-verdict.ok svg, .pg-verdict.ok .badge { color:%(ok)s; }
+.pg-verdict.warn { border-left-color:%(warn)s; } .pg-verdict.warn svg, .pg-verdict.warn .badge { color:%(warn)s; }
+.pg-verdict.bad { border-left-color:%(bad)s; } .pg-verdict.bad svg, .pg-verdict.bad .badge { color:%(bad)s; }
+.pg-verdict.info { border-left-color:%(accent)s; } .pg-verdict.info svg, .pg-verdict.info .badge { color:%(accent)s; }
 
-/* ---------- overview ---------- */
-.pg-mod {{ display:flex; gap:.85rem; align-items:center; }}
-.pg-mod .ic {{ flex:0 0 40px; height:40px; border-radius:6px; display:flex; align-items:center; justify-content:center;
-  background:{NAVY}; color:#fff; }}
-.pg-mod .n {{ font-size:.75rem; font-weight:700; color:{COPPER}; }}
-.pg-mod .h {{ font-size:1rem; font-weight:700; color:{NAVY}; line-height:1.25; }}
-.pg-mod .p {{ font-size:.86rem; color:#44566a; }}
-.pg-basis {{ font-size:.8rem; color:{STEEL}; line-height:1.5; }}
-.pg-flow {{ display:flex; gap:0; margin:.3rem 0 1rem 0; flex-wrap:wrap; }}
-.pg-flow .st {{ flex:1; min-width:150px; background:#fff; border:1px solid {LINE}; margin-left:-1px; padding:.6rem .8rem;
-  font-size:.82rem; color:#44566a; }}
-.pg-flow .st:first-child {{ border-radius:6px 0 0 6px; margin-left:0; }} .pg-flow .st:last-child {{ border-radius:0 6px 6px 0; }}
-.pg-flow .st b {{ display:block; color:{NAVY}; font-size:.9rem; }}
-.pg-flow .st i {{ font-style:normal; color:{COPPER}; font-weight:700; font-size:.72rem; }}
-.pg-note {{ border:1px solid #ead9b0; border-left:4px solid {WARNING}; background:#fffbf1; padding:.6rem .9rem; border-radius:6px;
-  font-size:.86rem; color:#5d4a1c; margin-top:.9rem; }}
-.pg-footer {{ margin-top:2rem; padding-top:.7rem; border-top:1px solid {LINE}; font-size:.75rem; color:{STEEL};
-  display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }}
+/* overview */
+.pg-hero { padding:.4rem 0 1.1rem 0; margin-bottom:.4rem; border-bottom:1px solid %(line)s; }
+.pg-hero .t { color:%(head)s; font-size:1.9rem; font-weight:700; letter-spacing:.12em; line-height:1.15; }
+.pg-hero .s { color:%(muted)s; font-size:1rem; margin-top:.2rem; }
+.pg-mod .n { font-size:.7rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:%(accent)s; }
+.pg-mod .h { font-size:1rem; font-weight:600; color:%(head)s; line-height:1.3; }
+.pg-mod .p { font-size:.86rem; color:%(muted)s; }
+.pg-basis { font-size:.8rem; color:%(muted)s; line-height:1.5; }
+.pg-rule { height:1px; background:%(line)s; margin:.15rem -1rem; }
+.pg-note { font-size:.82rem; color:%(muted)s; margin-top:1.2rem; padding-top:.7rem; border-top:1px solid %(line)s; }
 
-/* ---------- native widgets ---------- */
-[data-testid="stPlotlyChart"] {{ background:#fff; border:1px solid {LINE}; border-radius:6px; padding:0; overflow:hidden; }}
-[data-testid="stDataFrame"] {{ border-radius:6px; }}
-[data-testid="stTabs"] [role="tab"] {{ background:#e6ecf2; border-radius:5px 5px 0 0; padding:.4rem .95rem !important; }}
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ background:{NAVY_2}; }}
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{ color:#fff; font-weight:600; }}
-[data-testid="stTabs"] [role="tablist"] {{ gap:.25rem; border-bottom:2px solid {LINE}; }}
-[data-testid="stExpander"] details {{ background:#fff; border-radius:6px; }}
-.stButton > button, .stDownloadButton > button {{ border-radius:5px; font-weight:600; }}
-[data-testid="stBaseButton-primary"], .stDownloadButton > button[kind="primary"], .stButton > button[kind="primary"] {{
-  background:{COPPER}; border-color:{COPPER}; color:#fff; }}
-[data-testid="stBaseButton-primary"]:hover, .stDownloadButton > button[kind="primary"]:hover, .stButton > button[kind="primary"]:hover {{
-  background:#a95a22; border-color:#a95a22; color:#fff; }}
-[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stColumn"] > div[data-testid="stVerticalBlock"] {{ border-radius:6px; }}
+/* native widgets */
+[data-testid="stPlotlyChart"] { background:%(panel)s; }
+[data-testid="stTabs"] [role="tablist"] { gap:1.2rem; border-bottom:1px solid %(line)s; }
+[data-testid="stTabs"] [role="tab"] { padding:.35rem 0 !important; background:transparent; }
+[data-testid="stTabs"] [role="tab"] p { color:%(muted)s; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color:%(head)s; font-weight:600; }
+[data-baseweb="tab-highlight"] { background-color:%(accent)s !important; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-color:%(line)s !important; background:%(panel)s; }
+.stButton > button, .stDownloadButton > button { border-radius:5px; font-weight:500; }
+[data-testid="stBaseButton-primary"], .stDownloadButton > button[kind="primary"], .stButton > button[kind="primary"] {
+  background:%(accent)s; border-color:%(accent)s; color:#fff; }
+[data-testid="stBaseButton-primary"]:hover, .stDownloadButton > button[kind="primary"]:hover,
+.stButton > button[kind="primary"]:hover { background:%(accent_hover)s; border-color:%(accent_hover)s; color:#fff; }
+[data-testid="stBaseButton-primary"] * { color:#fff !important; }
 </style>
-"""
+""" % dict(S, ok="#2e9e44" if S["dark"] else "#1e7d32", warn="#d99a12" if S["dark"] else "#a86d00",
+           bad="#ef5350" if S["dark"] else "#c62828")
 
 
 def inject_css() -> None:
@@ -324,71 +325,34 @@ def _e(x) -> str:
 
 # --- sidebar ------------------------------------------------------------------------
 def sidebar_brand(version: str) -> None:
-    _md(f"""<div class="pg-brand"><div class="pg-brand-mark">{icon("logo", 26, "#fff", 1.9)}</div>
+    _md(f"""<div class="pg-brand"><div class="pg-brand-mark">{icon("logo", 19, "#fff", 2)}</div>
         <div><div class="pg-brand-name">PIPEGUARD</div>
-        <div class="pg-brand-sub">Pipeline CP &amp; integrity · {_e(version)}</div></div></div>
-        <div class="pg-side-h">Modules</div>""")
+        <div class="pg-brand-sub">Pipeline CP &amp; integrity · {_e(version)}</div></div></div>""")
 
 
 def side_heading(text: str) -> None:
     _md(f'<div class="pg-side-h">{_e(text)}</div>')
 
 
-def pipe_section_svg(D: float, t: float, size: int = 80) -> str:
-    """Pipe cross-section with the real D/t ratio (wall drawn 3x thicker so it stays visible)."""
-    c = size / 2
-    r_out = size / 2 - 6
-    r_in = max(r_out * (1 - min(3 * 2 * t / D, 0.85)), 4)
-    r_mid = (r_out + r_in) / 2
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" xmlns="http://www.w3.org/2000/svg">'
-            f'<circle cx="{c}" cy="{c}" r="{r_out + 3}" fill="none" stroke="{TEAL}" stroke-width="3" opacity=".85"/>'
-            f'<circle cx="{c}" cy="{c}" r="{r_mid}" fill="none" stroke="#9fb1c2" stroke-width="{r_out - r_in}"/>'
-            f'<circle cx="{c}" cy="{c}" r="{r_in}" fill="#0a1a29" stroke="#6f8599" stroke-width=".8"/>'
-            f'<text x="{c}" y="{c + 4}" font-size="10" text-anchor="middle" fill="#8fa6bb" '
-            f'font-family="sans-serif">D/t {D / t:.0f}</text></svg>')
-
-
 def pipe_card(grade: str, D: float, t: float, smys: float, smts: float) -> None:
-    rows = [("Grade", f"API 5L {grade}"), ("OD", f"{num(D, 1)} mm"), ("WT", f"{num(t, 2)} mm"),
-            ("SMYS", f"{smys:.0f} MPa"), ("SMTS", f"{smts:.0f} MPa")]
-    trs = "".join(f'<tr><td>{a}</td><td class="v">{_e(b)}</td></tr>' for a, b in rows)
-    _md(f'<div class="pg-pipe-card">{pipe_section_svg(D, t)}<table>{trs}</table></div>')
+    rows = [("SMYS", f"{smys:.0f} MPa"), ("SMTS", f"{smts:.0f} MPa"), ("D/t", num(D / t, 1))]
+    _md('<div class="pg-props">' + "".join(f"<span>{a}</span><b>{_e(b)}</b>" for a, b in rows) + "</div>")
 
 
 def sidebar_footer() -> None:
-    _md('<div class="pg-side-foot">For academic screening only. Verify tabulated values against the '
-        'current licensed editions of the referenced standards.</div>')
+    return None
 
 
 # --- page furniture -------------------------------------------------------------------
-_HERO_ART = f"""<svg class="pg-hero-art" width="210" height="120" viewBox="0 0 210 120" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="pgsteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d5e1"/>
-<stop offset=".5" stop-color="#8ea3b8"/><stop offset="1" stop-color="#4d6378"/></linearGradient></defs>
-<rect x="0" y="34" width="132" height="50" fill="url(#pgsteel)"/>
-<rect x="0" y="30" width="132" height="4" fill="{TEAL}"/><rect x="0" y="84" width="132" height="4" fill="{TEAL}"/>
-<path d="M62 34 q7 8 14 0" fill="#6f3a16" stroke="{COPPER}" stroke-width="1.4"/>
-<ellipse cx="132" cy="59" rx="13" ry="29" fill="#4d6378" stroke="#c9d5e1" stroke-width="1.4"/>
-<circle cx="168" cy="59" r="31" fill="none" stroke="{TEAL}" stroke-width="3"/>
-<circle cx="168" cy="59" r="26.5" fill="none" stroke="#b4c3d1" stroke-width="6.5"/>
-<circle cx="168" cy="59" r="22.5" fill="{NAVY}"/>
-<rect x="38" y="104" width="34" height="12" rx="2" fill="{COPPER}"/>
-<path d="M55 104 V92" stroke="{COPPER}" stroke-width="1.6" stroke-dasharray="3 3"/>
-</svg>"""
-
-
 def hero(title: str, subtitle: str, basis: list[str]) -> None:
-    b = " · ".join(f'<span style="white-space:nowrap">{_e(x)}</span>' for x in basis)
-    _md(f"""<div class="pg-hero">{_HERO_ART}<div class="t">{_e(title)}</div><div class="s">{_e(subtitle)}</div>
-        <div class="b">{b}</div></div>""")
+    _md(f'<div class="pg-hero"><div class="t">{_e(title)}</div><div class="s">{_e(subtitle)}</div></div>')
 
 
 def page_header(page: str) -> None:
     m = MODULES[page]
-    basis = "".join(f"<div>{_e(c)}</div>" for c in m["basis"])
-    _md(f"""<div class="pg-head"><div class="pg-head-icon">{icon(m["icon"], 26, "#fff", 1.7)}</div>
-        <div><div class="pg-crumb"><b>{_e(m["num"])}</b>{_e(m["area"])}</div><h1>{_e(m["title"])}</h1>
-        <p class="scope">{_e(m["scope"])}</p></div>
-        <div class="basis">Basis{basis}</div></div>""")
+    _md(f"""<div class="pg-head"><div><div class="pg-crumb">{_e(m["num"])} · {_e(m["area"])}</div>
+        <h1>{_e(m["title"])}</h1><p class="scope">{_e(m["scope"])}</p></div>
+        <div class="basis">{" · ".join(_e(c) for c in m["basis"])}</div></div>""")
 
 
 def section(text: str) -> None:
@@ -396,7 +360,7 @@ def section(text: str) -> None:
 
 
 def kpis(items: list[dict]) -> None:
-    """Row of result tiles. Item keys: label, value, unit, sub, status (ok|warn|bad|accent), help."""
+    """Row of result figures. Item keys: label, value, unit, sub, status (ok|warn|bad|accent), help."""
     cells = []
     for it in items:
         unit = f'<span>{_e(it["unit"])}</span>' if it.get("unit") else ""
@@ -413,15 +377,14 @@ _BADGE = {"ok": "PASS", "warn": "REVIEW", "bad": "FAIL", "info": "RESULT"}
 
 def verdict(status: str, title: str, detail: str = "", badge: str | None = None) -> None:
     d = f'<div class="d">{_e(detail)}</div>' if detail else ""
-    _md(f'<div class="pg-verdict {status}">{icon(status, 26, "currentColor", 2)}<div><div class="t">{_e(title)}</div>{d}</div>'
+    _md(f'<div class="pg-verdict {status}">{icon(status, 20, "currentColor", 2)}<div><div class="t">{_e(title)}</div>{d}</div>'
         f'<span class="badge">{_e(badge or _BADGE[status])}</span></div>')
 
 
 def module_row(page: str) -> None:
     m = MODULES[page]
-    _md(f'<div class="pg-mod"><div class="ic">{icon(m["icon"], 22, "#fff", 1.8)}</div><div>'
-        f'<div class="n">{_e(m["num"])} · {_e(m["area"])}</div><div class="h">{_e(m["title"])}</div>'
-        f'<div class="p">{_e(m["scope"])}</div></div></div>')
+    _md(f'<div class="pg-mod"><div class="n">{_e(m["num"])} · {_e(m["area"])}</div>'
+        f'<div class="h">{_e(m["title"])}</div><div class="p">{_e(m["scope"])}</div></div>')
 
 
 def basis_list(page: str) -> None:
@@ -429,8 +392,11 @@ def basis_list(page: str) -> None:
 
 
 def flow(steps: list[tuple[str, str, str]]) -> None:
-    cells = "".join(f'<div class="st"><i>{_e(n)}</i><b>{_e(a)}</b>{_e(b)}</div>' for n, a, b in steps)
-    _md(f'<div class="pg-flow">{cells}</div>')
+    return None
+
+
+def rule() -> None:
+    _md('<div class="pg-rule"></div>')
 
 
 def note(text_html: str) -> None:
@@ -438,5 +404,4 @@ def note(text_html: str) -> None:
 
 
 def footer(version: str) -> None:
-    _md(f'<div class="pg-footer"><span><b>PIPEGUARD</b> {_e(version)} · Pipeline cathodic protection and '
-        f'integrity assessment</span><span>CSC-214 · Metallurgy &amp; Materials Engineering · Academic use</span></div>')
+    return None

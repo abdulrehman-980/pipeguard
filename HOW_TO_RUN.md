@@ -99,7 +99,7 @@ Go through the modules **in this order** (1 → 2 → 3 → 4 → 5):
 | 5 | **4 · Remaining-life screening** | Just read the table and chart. | Three methods compared: B31G original **26.7 y**, modified B31G **22.4 y**, DNV-RP-F101 **23.7 y**. Shortest life 22.4 y → re-inspect within **11.2 y** (half-life rule). |
 | 6 | **5 · Probabilistic remaining life** | Change *Mean depth growth* to **0.20** (to match the report), keep the rest. | Monte Carlo: probability of failure reaches 1 in 1000 after **4.6 y**, while the simple deterministic answer is **10.6 y** — uncertainty matters. The sensitivity bar chart shows the growth rate is the most important input. |
 | 7 | **Validation** | Show the table. | All 7 ASME B31G-1991 worked examples reproduced within **0.25 %**. |
-| 8 | Any module | Click **PDF report**, then **Save run**, then open **Run history**. | One-click engineering report; runs are stored in an SQLite database. |
+| 8 | Any module | Click **PDF report**. Then click **Save run**, type a label and click **Save to run history**; open **Run history** to see it. | One-click engineering report; runs are stored in an SQLite database. |
 
 *Why the numbers might differ:* module 4 and 5 take the corrosion rate from
 module 3. If you open module 4 before module 3, it uses 0.20 mm/y and shows
@@ -141,11 +141,11 @@ change: save the file, close the black window, start the app again and run
 `RUN_TESTS.bat`.
 
 - **Change a default value on a screen.** In `app/streamlit_app.py`, find the
-  label text you see on screen (Ctrl + F), e.g. `"Protected pipeline length (km)"`.
-  The line looks like `st.number_input("Protected pipeline length (km)", 0.01, 2000.0, 20.0)`:
+  label text you see on screen (Ctrl + F), e.g. `"Protected length (km)"`.
+  The line looks like `num_in("Protected length (km)", 0.01, 2000.0, 20.0, key="m1_len")`:
   the numbers are **minimum, maximum, default**. Change only the last one.
 - **Change the colours or look.** Open `app/theme.py`: the colour codes are at the top
-  (`NAVY`, `COPPER`, `TEAL` ...). This file holds no calculations, so the results cannot change.
+  (`_SCHEMES`; the `navy` scheme is used). This file holds no calculations, so the results cannot change.
   The basic theme colours are also in `.streamlit/config.toml`.
 - **Add a steel grade.** In `pipeguard/data.py`, find `API5L_GRADES` and add a
   line like `"X90": (625.0, 695.0),` (SMYS, SMTS in MPa).

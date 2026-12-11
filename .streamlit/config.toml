@@ -13,10 +13,10 @@ toolbarMode = "minimal"     # hide the developer "Deploy" menu
 [theme]
 base = "light"
 primaryColor = "#1c5f9c"
-backgroundColor = "#f3f6f9"
-secondaryBackgroundColor = "#e9eef3"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f3f6"
 textColor = "#1d2b3a"
-borderColor = "#d8dfe7"
+borderColor = "#dde2e8"
 baseRadius = "medium"
 
 [theme.sidebar]
